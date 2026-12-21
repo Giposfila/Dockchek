@@ -1,0 +1,32 @@
+# Local settings and user documents
+.env
+.env.*
+!.env.example
+.instance/
+uploads/
+*.log
+*.key
+*.pem
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+build/
+dist/
+*.egg-info/
+
+# Editors, OS and office temporary files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+.~lock.*#
+~$*
+*.swp
