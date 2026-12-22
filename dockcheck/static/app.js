@@ -9,6 +9,7 @@ let selectedFile,
   profileVersion,
   previous = null,
   register = false,
+  authenticated = false,
   timer,
   profiles = [];
 const labels = {
@@ -59,7 +60,7 @@ function api(url, method = "GET", body, timeout = 12000) {
       reject(new ConnectionError("Сервер DockCheck не ответил вовремя."));
     request.onload = () => {
       const { status, response } = request;
-      if (status === 401) session(null);
+      if (status === 401 && url !== "/login" && url !== "/me") session(null);
       if ([502, 503, 504].includes(status)) {
         reject(
           new ConnectionError(
@@ -130,18 +131,36 @@ async function startCheck(payload) {
 }
 async function session(u) {
   $("#message").hidden = true;
-  auth.hidden = !!u;
+  authenticated = !!u;
+  if (auth.open) auth.close();
+  $("#sign-in").hidden = !!u;
   $("nav").hidden = !u;
   output.hidden = true;
-  workspace.hidden = !u;
+  workspace.hidden = false;
+  $("#check-options").hidden = !u || !selectedFile;
   output.replaceChildren();
   if (!u) {
     form.reset();
+    profileVersion = null;
+    clearFile();
     return;
   }
   $("#manage").hidden = u.role !== "admin";
-  await prepare();
+  await prepare(null, !!selectedFile);
 }
+function showAuth() {
+  $("#auth-hint").hidden = !selectedFile;
+  $("#auth-message").hidden = true;
+  if (!auth.open) auth.showModal();
+}
+$("#sign-in").onclick = showAuth;
+$("#cancel-auth").onclick = () => auth.close();
+$("#home").onclick = (event) => {
+  event.preventDefault();
+  if ($("#fileInput").disabled) return;
+  if (authenticated) prepare();
+  else { output.hidden = true; workspace.hidden = false; clearFile(); }
+};
 function toggle() {
   register = !register;
   $("#login h2").textContent = register ? "Регистрация" : "Вход";
@@ -153,27 +172,45 @@ $("#toggle").onclick = toggle;
 form.onsubmit = async (e) => {
   e.preventDefault();
   const data = Object.fromEntries(new FormData(form));
-  if (register) {
-    await api("/register", "POST", data);
-    toggle();
-    form.password.value = "";
-    message("Аккаунт создан. Введите пароль для входа.");
-    return;
+  const feedback = $("#auth-message");
+  feedback.hidden = true;
+  try {
+    if (register) {
+      await api("/register", "POST", data);
+      toggle();
+      form.password.value = "";
+      feedback.textContent = "Аккаунт создан. Введите пароль для входа.";
+      feedback.hidden = false;
+      return;
+    }
+    await session(await api("/login", "POST", data));
+  } catch (error) {
+    if (auth.open) {
+      feedback.textContent = error.message;
+      feedback.hidden = false;
+    } else message(error.message);
   }
-  await session(await api("/login", "POST", data));
 };
 $("#logout").onclick = async () => {
   await api("/logout", "POST");
   session(null);
 };
 $("#newCheck").onclick = () => prepare();
-async function prepare(old) {
+function clearFile() {
+  upload.reset();
+  selectedFile = null;
+  $("#file-name").textContent = "Перетащите DOCX сюда";
+  $("#check-button").disabled = true;
+  $("#check-options").hidden = true;
+  $("#progress").textContent = "";
+}
+async function prepare(old, keepFile = false) {
   previous = old?.id || null;
   output.hidden = true;
   workspace.hidden = false;
-  upload.reset();
-  selectedFile = null;
-  $("#drop b").textContent = "Выберите файл DOCX";
+  if (!keepFile) clearFile();
+  profileVersion = null;
+  $("#check-button").disabled = true;
   $("#progress").textContent = old
     ? "Сравним результат с проверкой файла «" + old.file_name + "»."
     : "";
@@ -195,11 +232,46 @@ version.onchange = () => {
   profileVersion = profiles[version.value];
   $("#scope").textContent =
     profileVersion?.scope || "Нет опубликованных профилей";
+  $("#check-button").disabled = !profileVersion || !selectedFile;
 };
-$("#drop input").onchange = (e) => {
+function selectFile(file) {
+  if (!file) return;
+  if (!file.name.toLowerCase().endsWith(".docx")) {
+    message("Выберите документ DOCX");
+    return;
+  }
   $("#progress").textContent = "";
-  selectedFile = e.target.files[0];
-  $("#drop b").textContent = selectedFile?.name || "Выберите файл DOCX";
+  selectedFile = file;
+  $("#file-name").textContent = file.name;
+  $("#check-button").disabled = !profileVersion;
+  if (authenticated) $("#check-options").hidden = false;
+  else showAuth();
+}
+const dropzone = $("#drop"), fileInput = $("#fileInput");
+fileInput.onchange = (e) => {
+  selectFile(e.target.files[0]);
+  fileInput.value = "";
+};
+dropzone.onclick = (event) => {
+  if (event.target !== fileInput && !fileInput.disabled) fileInput.click();
+};
+dropzone.onkeydown = (event) => {
+  if (event.target === dropzone && ["Enter", " "].includes(event.key) && !fileInput.disabled) {
+    event.preventDefault();
+    fileInput.click();
+  }
+};
+dropzone.ondragover = (event) => {
+  event.preventDefault();
+  if (!fileInput.disabled) dropzone.classList.add("dragging");
+};
+dropzone.ondragleave = (event) => {
+  if (!dropzone.contains(event.relatedTarget)) dropzone.classList.remove("dragging");
+};
+dropzone.ondrop = (event) => {
+  event.preventDefault();
+  dropzone.classList.remove("dragging");
+  if (!fileInput.disabled) selectFile(event.dataTransfer.files[0]);
 };
 upload.onsubmit = async (e) => {
   e.preventDefault();
@@ -233,6 +305,7 @@ upload.onsubmit = async (e) => {
         : error.message;
   } finally {
     controls.forEach((b) => (b.disabled = false));
+    $("#check-button").disabled = !profileVersion || !selectedFile;
   }
 };
 function page(html) {
@@ -500,5 +573,5 @@ $("#manage").onclick = manage;
 api("/me")
   .then(session)
   .catch((e) => {
-    if (auth.hidden) message(e.message);
+    if (e.message !== "Войдите в аккаунт") message(e.message);
   });
