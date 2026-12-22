@@ -283,7 +283,7 @@ function renderFinding(place, key, located) {
   const section =
     place.location.startsWith("Раздел Word") &&
     !place.location.includes("колонтитул");
-  return `<li><strong>${esc(place.location)}</strong> · Обнаружено ${esc(place.actual)}
+  return `<li data-finding-row="${esc(key)}"><strong>${esc(place.location)}</strong> · Обнаружено ${esc(place.actual)}
     ${
       place.quote
         ? `${section ? "<p>Начало раздела</p>" : ""}<blockquote>${esc(place.quote)}</blockquote>
@@ -334,6 +334,8 @@ output.addEventListener("click", async (event) => {
 
 function show(c) {
   let documentPreview;
+  let selectedKeys = new Set();
+  const openedForSelection = new Set();
   const sections = [...new Set(c.items.map((i) => i.section))].sort((a, b) =>
     a.localeCompare(b, "ru", { numeric: true }),
   );
@@ -369,6 +371,8 @@ function show(c) {
         )
         .map((item) => resultCard(item, documentPreview))
         .join("") || "Нет результатов по выбранным фильтрам.";
+    openedForSelection.clear();
+    paintSelection();
   }
   filters.forEach((s) => (s.onchange = draw));
   draw();
@@ -376,22 +380,45 @@ function show(c) {
   const status = $("#preview-status");
   $("#items").addEventListener("click", (event) => {
     const button = event.target.closest(".find-in-document");
-    if (button && documentPreview) documentPreview.activate(button.dataset.finding);
+    if (button && documentPreview) {
+      selectedKeys = new Set([button.dataset.finding]);
+      paintSelection();
+      documentPreview.activate([...selectedKeys]);
+    }
   });
-  function selectFinding(key) {
-    const find = () => [...output.querySelectorAll(".find-in-document")].find((button) => button.dataset.finding === key);
-    let button = find();
-    if (!button) {
+  function paintSelection() {
+    const rows = [...output.querySelectorAll("[data-finding-row]")];
+    const selected = rows.filter((row) => selectedKeys.has(row.dataset.findingRow));
+    const cards = new Set(selected.map((row) => row.closest(".result")));
+    for (const card of openedForSelection) {
+      if (!cards.has(card)) {
+        card.open = false;
+        openedForSelection.delete(card);
+      }
+    }
+    rows.forEach((row) => row.classList.toggle("finding-selected", selectedKeys.has(row.dataset.findingRow)));
+    output.querySelectorAll(".result").forEach((card) => card.classList.toggle("result-selected", cards.has(card)));
+    for (const card of cards) {
+      if (!card.open) {
+        card.open = true;
+        openedForSelection.add(card);
+      }
+    }
+    return selected;
+  }
+  function selectFindings(keys) {
+    selectedKeys = new Set(keys);
+    let rows = paintSelection();
+    if (rows.length < selectedKeys.size) {
       filters.forEach((filter) => (filter.value = ""));
       draw();
-      button = find();
+      rows = paintSelection();
     }
-    if (!button) return;
-    button.closest("details").open = true;
-    button.scrollIntoView({block: "nearest", behavior: "smooth"});
-    button.focus({preventScroll: true});
+    if (!rows.length) return;
+    rows[0].scrollIntoView({block: "center", behavior: "smooth"});
+    rows[0].querySelector(".find-in-document").focus({preventScroll: true});
   }
-  loadDocumentPreview(c, frame, status, selectFinding)
+  loadDocumentPreview(c, frame, status, selectFindings)
     .then((preview) => {
       if (!frame.isConnected || !preview) return;
       documentPreview = preview;

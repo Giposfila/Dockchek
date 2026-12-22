@@ -8,6 +8,7 @@ html,body{margin:0;background:#e8edf5}
 .docx p.dc-warning{background-color:#ffecab!important;outline:1px solid #d5a430;cursor:pointer}
 .docx p.dc-error{background-color:#ffd9d4!important;outline:1px solid #d66b5e;cursor:pointer}
 .docx p.dc-active{outline:3px solid #2457d7!important;outline-offset:2px}
+.docx p[tabindex]:focus-visible{outline:3px solid #2457d7!important;outline-offset:2px}
 </style></head><body></body></html>`;
 
 const normalizeDocText = (text) => String(text || "").replace(/\s+/gu, " ").trim();
@@ -118,25 +119,33 @@ async function loadDocumentPreview(check, frame, status, onSelect) {
         p.classList.add("dc-" + item.status);
         if (!paragraphFindings.has(p)) paragraphFindings.set(p, []);
         paragraphFindings.get(p).push(key);
+        p.tabIndex = 0;
       }
     });
   }
   let active = [];
-  function activate(key) {
-    const matches = locations.get(key);
-    if (!matches) return;
+  let activeAnchor;
+  function activate(keys, scroll = true, anchor) {
+    const matches = [...new Set(keys.flatMap((key) => locations.get(key) || []))];
     active.forEach((p) => p.classList.remove("dc-active"));
     active = matches;
+    activeAnchor = anchor || active[0];
     active.forEach((p) => p.classList.add("dc-active"));
-    active[0].scrollIntoView({block:"center", behavior:"smooth"});
+    if (scroll) activeAnchor?.scrollIntoView({block:"center", behavior:"smooth"});
   }
-  doc.addEventListener("click", (event) => {
+  function selectParagraph(event) {
     const p = event.target.closest("p");
     const keys = paragraphFindings.get(p);
     if (keys) {
-      activate(keys[0]);
-      onSelect(keys[0]);
+      activate(keys, false, p);
+      onSelect(keys);
     }
+  }
+  doc.addEventListener("click", selectParagraph);
+  doc.addEventListener("keydown", (event) => {
+    if (!["Enter", " "].includes(event.key) || !paragraphFindings.has(event.target)) return;
+    event.preventDefault();
+    selectParagraph(event);
   });
   const wrapper = doc.querySelector(".docx-wrapper");
   let actualSize = false;
@@ -161,7 +170,7 @@ async function loadDocumentPreview(check, frame, status, onSelect) {
     toggleZoom() {
       actualSize = !actualSize;
       fit();
-      active[0]?.scrollIntoView({block: "center"});
+      activeAnchor?.scrollIntoView({block: "center"});
       return actualSize;
     },
   };
