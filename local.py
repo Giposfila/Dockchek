@@ -1,6 +1,7 @@
 """Single-user development server, private PostgreSQL Unix socket."""
 
 import os
+import socket
 import subprocess
 import sys
 from contextlib import contextmanager
@@ -54,6 +55,15 @@ def postgres(root):
         subprocess.run([*command, "stop", "-m", "fast"], check=True)
 
 
+def serve(port=8000):
+    config = uvicorn.Config("dockcheck.api:app", host="127.0.0.1", port=port)
+    with config.bind_socket() as listener:
+        # Bound TCP segments on loopback to prevent stalled large uploads on
+        # systems where the default loopback MSS causes packet loss.
+        listener.setsockopt(socket.IPPROTO_TCP, socket.TCP_MAXSEG, 8192)
+        uvicorn.Server(config).run(sockets=[listener])
+
+
 if __name__ == "__main__":
     with postgres(".local"):
-        uvicorn.run("dockcheck.api:app", host="127.0.0.1", port=8000)
+        serve()
