@@ -1,0 +1,13 @@
+[project]
+name="dockcheck"
+version="0.1.0"
+requires-python=">=3.12"
+dependencies=["fastapi","uvicorn","python-multipart","psycopg[binary]","argon2-cffi","email-validator","lxml"]
+[dependency-groups]
+dev=[
+    "pytest",
+    "httpx",
+    "ruff",
+    "pgserver",
+    "httpx2>=2.18.1",
+]

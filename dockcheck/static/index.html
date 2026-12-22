@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>DockCheck · Проверка документов</title>
+    <link rel="stylesheet" href="/style.css?v=3" />
+    <script defer src="/app.js?v=3"></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap bar">
+        <strong class="logo"
+          ><svg width="32" height="36" viewBox="0 0 32 36">
+            <path
+              fill="#265bea"
+              d="M1 6Q1 1 6 1H20L31 12V30Q31 35 26 35H6Q1 35 1 30Z"
+            />
+            <path fill="#9dc4ff" d="M20 1V12H31Z" />
+            <path
+              stroke="white"
+              fill="none"
+              stroke-width="3"
+              d="M8 20L13 25L24 14"
+            /></svg
+          >DockCheck</strong
+        >
+        <nav hidden>
+          <button id="newCheck">Проверить</button
+          ><button id="history">История</button
+          ><button id="manage" hidden>Профили</button
+          ><button id="logout">Выйти</button>
+        </nav>
+      </div>
+    </header>
+    <main class="wrap">
+      <section id="auth" hidden>
+        <div class="intro">
+          <small>НОРМОКОНТРОЛЬ / DOCX</small>
+          <h1>Проверка<br />оформления работ</h1>
+          <p>
+            Загрузите документ и узнайте, какие требования СТУ выполнены и где
+            нужны исправления.
+          </p>
+          <svg viewBox="0 0 430 185" aria-hidden="true">
+            <defs>
+              <pattern
+                id="grid"
+                width="17"
+                height="17"
+                patternUnits="userSpaceOnUse"
+              >
+                <circle cx="2" cy="2" r="1" fill="#bdd2ff" />
+              </pattern>
+            </defs>
+            <path fill="url(#grid)" d="M0 0H420V180H0Z" />
+            <g transform="translate(95 22) rotate(-8 80 80)">
+              <rect width="210" height="150" rx="7" fill="#adc8ff" />
+              <rect
+                x="14"
+                y="-8"
+                width="210"
+                height="150"
+                rx="7"
+                fill="white"
+                stroke="#709efb"
+              />
+              <path
+                stroke="#b6cbef"
+                stroke-width="6"
+                d="M39 46H192M39 62H166M39 78H190M39 94H172M39 110H139"
+              />
+              <path stroke="#2256e3" stroke-width="10" d="M39 23H120" />
+              <path
+                stroke="#4378ff"
+                stroke-width="2"
+                d="M25 5V129M211 5V129"
+                stroke-dasharray="4 4"
+              />
+            </g>
+            <circle cx="305" cy="112" r="42" fill="#2356e8" />
+            <path
+              stroke="white"
+              stroke-width="8"
+              fill="none"
+              d="M284 112L300 128L328 96"
+            />
+          </svg>
+        </div>
+        <form id="login">
+          <h2>Вход</h2>
+          <label
+            >Электронная почта<input
+              type="email"
+              name="email"
+              autocomplete="email"
+              placeholder="name@example.ru"
+              required /></label
+          ><label
+            >Пароль<input
+              type="password"
+              name="password"
+              placeholder="От 8 символов"
+              minlength="8"
+              maxlength="256"
+              required
+              autocomplete="current-password" /></label
+          ><button class="primary">Войти</button
+          ><button type="button" id="toggle">Создать аккаунт</button>
+        </form>
+      </section>
+      <section id="workspace" hidden>
+        <h1>Проверка документа</h1>
+        <form id="upload">
+          <label id="drop"
+            ><input type="file" accept=".docx" required /><b
+              >Выберите файл DOCX</b
+            ><span>или перетащите его сюда</span></label
+          >
+          <div>
+            <label
+              >Профиль требований<select required id="version"></select
+            ></label>
+            <p id="scope"></p>
+            <button class="primary">Проверить документ</button>
+          </div>
+        </form>
+        <p id="progress" role="status"></p>
+      </section>
+      <section id="output" hidden></section>
+      <div id="message" hidden role="alert"></div>
+    </main>
+  </body>
+</html>
