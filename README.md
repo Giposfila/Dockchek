@@ -2,7 +2,35 @@
 
 Прототип проверки учебных отчётов DOCX по СТУ 7.5–07–2021 СФУ. Основа реализации — [архитектура](docs/architecture.md). [Результаты проверки десяти файлов](docs/test-results.md).
 
-## Локальный запуск
+## Запуск через Docker
+
+Требуются Docker и Docker Compose. Из корня проекта выполните:
+
+```bash
+docker compose up -d --build
+```
+
+Откройте [DockCheck](http://127.0.0.1:8000). Compose запускает приложение и PostgreSQL. История, аккаунты, профили и оригиналы DOCX сохраняются в двух Docker-томах `postgres_data` и `uploads` при пересоздании контейнеров.
+
+```bash
+docker compose ps
+docker compose logs -f app
+docker compose down
+```
+
+Если порт 8000 занят, можно задать другой порт через `DOCKCHECK_PORT=8001 docker compose up -d --build` или в локальном `.env`. По умолчанию порт доступен только на этом компьютере, а PostgreSQL доступна внутри сети Compose. Для доступа через HTTPS задайте `SECURE_COOKIE=1` и пароль базы `POSTGRES_PASSWORD` до первого запуска.
+
+На Linux, если большие DOCX зависают при загрузке через опубликованный Docker-порт, добавьте в `.env` строку `COMPOSE_FILE=compose.yaml:compose.loopback.yaml` и пересоздайте контейнеры командой `docker compose up -d --build`. Этот режим использует сетевой стек хоста, ограничивает TCP MSS на локальном слушателе и соединяет приложение с PostgreSQL через общий Unix-сокет. Оба тома с данными сохраняются.
+
+Права администратора для уже зарегистрированного пользователя:
+
+```bash
+docker compose exec app python -m dockcheck.admin user@example.org
+```
+
+Данные прежнего локального запуска находятся в `.local/`. Переход на Docker использует отдельное хранилище, поэтому для переноса истории нужен логический дамп PostgreSQL и копия оригиналов из `.local/uploads`.
+
+## Локальный запуск для разработки
 
 Для Linux x86-64 с uv, от обычного пользователя.
 

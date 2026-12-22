@@ -1,0 +1,18 @@
+# Linux fallback for hosts with stalled large requests on Docker's published TCP ports.
+services:
+  db:
+    volumes:
+      - postgres_socket:/var/run/postgresql
+
+  app:
+    network_mode: host
+    ports: !reset []
+    environment:
+      DATABASE_URL: "host=/var/run/postgresql dbname=dockcheck user=dockcheck"
+      DOCKCHECK_BIND_HOST: "127.0.0.1"
+      DOCKCHECK_BIND_PORT: ${DOCKCHECK_PORT:-8000}
+    volumes:
+      - postgres_socket:/var/run/postgresql
+
+volumes:
+  postgres_socket:
