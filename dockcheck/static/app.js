@@ -279,7 +279,7 @@ function findings(item) {
     };
   });
 }
-function renderFinding(place) {
+function renderFinding(place, key, located) {
   const section =
     place.location.startsWith("Раздел Word") &&
     !place.location.includes("колонтитул");
@@ -289,9 +289,9 @@ function renderFinding(place) {
         ? `${section ? "<p>Начало раздела</p>" : ""}<blockquote>${esc(place.quote)}</blockquote>
     <button class="copy-quote" type="button">Скопировать цитату</button>`
         : ""
-    }</li>`;
+    }<button class="find-in-document" data-finding="${esc(key)}" type="button" ${located ? "" : "disabled"}>${located ? "Показать в документе" : "Нет точной привязки"}</button></li>`;
 }
-function resultCard(item) {
+function resultCard(item, documentPreview) {
   const places = findings(item);
   const criterion =
     typeof item.criterion === "object"
@@ -307,7 +307,10 @@ function resultCard(item) {
     ${
       places.length
         ? `<p>Чтобы найти фрагмент в Word, скопируйте цитату и вставьте её в поиск (Ctrl+F).</p>
-    <ol class="places">${places.map(renderFinding).join("")}</ol>`
+    <ol class="places">${places.map((place, index) => {
+      const key = item.code + ":" + index;
+      return renderFinding(place, key, documentPreview?.locations.has(key));
+    }).join("")}</ol>`
         : ""
     }
     </details>`;
@@ -330,6 +333,7 @@ output.addEventListener("click", async (event) => {
 });
 
 function show(c) {
+  let documentPreview;
   const sections = [...new Set(c.items.map((i) => i.section))].sort((a, b) =>
     a.localeCompare(b, "ru", { numeric: true }),
   );
@@ -341,13 +345,13 @@ function show(c) {
       (c.comparison
         ? `<details><summary>Сравнение с предыдущей проверкой</summary>${c.comparison.map((d) => `<p>${esc(d.code)} · ${labels[d.before] || "—"} → ${labels[d.after] || "—"} ${d.changed ? " · Условия изменились" : ""}</p>`).join("")}</details>`
         : "") +
-      `<div class="row"><select aria-label="Статус"><option value="">Все статусы</option>${Object.keys(
+      `<div class="review-layout"><section class="document-panel" aria-label="Предпросмотр документа"><div class="document-toolbar"><h3>Документ</h3><span id="preview-status" role="status">Загрузка оригинала…</span><button id="preview-zoom" type="button" disabled>100%</button></div><iframe id="document-frame" title="Страницы документа" sandbox="allow-same-origin"></iframe><p class="document-note">Подсветка показывает абзацы с замечаниями. Разбивка на страницы может отличаться от Word.</p></section><section class="findings-panel" aria-label="Замечания"><div class="row"><select aria-label="Статус"><option value="">Все статусы</option>${Object.keys(
         labels,
       )
         .map((k) => `<option value="${k}">${labels[k]}</option>`)
         .join(
           "",
-        )}</select><select aria-label="Раздел"><option value="">Все разделы</option>${opts(sections)}</select><select aria-label="Важность"><option value="">Любая важность</option><option value="error">Ошибка</option><option value="warning">Предупреждение</option></select></div><div id="items"></div>`,
+      )}</select><select aria-label="Раздел"><option value="">Все разделы</option>${opts(sections)}</select><select aria-label="Важность"><option value="">Любая важность</option><option value="error">Ошибка</option><option value="warning">Предупреждение</option></select></div><div id="items"></div></section></div>`,
   );
   $("#repeat").onclick = () => prepare(c);
   const filters = [...output.querySelectorAll("select")];
@@ -363,11 +367,53 @@ function show(c) {
             Object.keys(labels).indexOf(a.status) -
             Object.keys(labels).indexOf(b.status),
         )
-        .map(resultCard)
+        .map((item) => resultCard(item, documentPreview))
         .join("") || "Нет результатов по выбранным фильтрам.";
   }
   filters.forEach((s) => (s.onchange = draw));
   draw();
+  const frame = $("#document-frame");
+  const status = $("#preview-status");
+  $("#items").addEventListener("click", (event) => {
+    const button = event.target.closest(".find-in-document");
+    if (button && documentPreview) documentPreview.activate(button.dataset.finding);
+  });
+  function selectFinding(key) {
+    const find = () => [...output.querySelectorAll(".find-in-document")].find((button) => button.dataset.finding === key);
+    let button = find();
+    if (!button) {
+      filters.forEach((filter) => (filter.value = ""));
+      draw();
+      button = find();
+    }
+    if (!button) return;
+    button.closest("details").open = true;
+    button.scrollIntoView({block: "nearest", behavior: "smooth"});
+    button.focus({preventScroll: true});
+  }
+  loadDocumentPreview(c, frame, status, selectFinding)
+    .then((preview) => {
+      if (!frame.isConnected || !preview) return;
+      documentPreview = preview;
+      const zoom = $("#preview-zoom");
+      zoom.disabled = false;
+      zoom.onclick = () => {
+        zoom.textContent = preview.toggleZoom() ? "По ширине" : "100%";
+      };
+      // Update the existing controls without closing expanded report cards.
+      output.querySelectorAll(".find-in-document").forEach((button) => {
+        if (preview.locations.has(button.dataset.finding)) {
+          button.disabled = false;
+          button.textContent = "Показать в документе";
+        }
+      });
+    })
+    .catch((error) => {
+      if (!frame.isConnected) return;
+      status.textContent = "Не удалось показать документ. Замечания доступны в отчёте.";
+      frame.hidden = true;
+      console.error(error);
+    });
 }
 const admin = "/admin/profiles";
 async function manage() {

@@ -203,6 +203,19 @@ def get_completed(owner_id, check_id):
         return row
 
 
+def get_original(owner_id, check_id):
+    with connect() as db:
+        return Document(
+            **required(
+                db.execute(
+                    "SELECT d.* FROM documents d JOIN checks c ON c.document_id=d.id "
+                    "WHERE c.id=%s AND d.owner_id=%s AND c.state='completed'",
+                    (check_id, owner_id),
+                ).fetchone()
+            )
+        )
+
+
 def upgrade_locations(db):
     """Enrich v1 findings only when the saved status, places and values agree."""
     rows = db.execute("""SELECT c.id AS check_id,d.* FROM checks c JOIN documents d ON d.id=c.document_id

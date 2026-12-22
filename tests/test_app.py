@@ -47,6 +47,10 @@ def test_workflow(client):
         assert response.status_code == 201, response.text
         assert response.headers["content-encoding"] == "gzip"
         row = response.json()
+        original = c.get(f"/checks/{row['id']}/document")
+        assert original.status_code == 200
+        assert original.content == f.read_bytes()
+        assert original.headers["cache-control"] == "private, no-store"
         print(f.name, row["summary"])
         if previous:
             assert len(row["comparison"]) == len(RULES)
@@ -92,7 +96,7 @@ def test_workflow(client):
         db.execute("UPDATE accounts SET role='admin' WHERE email='admin@example.org'")
     assert c.get("/checks").json() == []
     assert c.post("/checks", json=body).status_code == 404
-    for suffix in ("", "/report"):
+    for suffix in ("", "/report", "/document"):
         assert c.get(path + suffix).status_code == 404
     base = "/admin/profiles/" + profile["profile_id"]
     assert c.post(base + "/draft").json()["number"] == 2

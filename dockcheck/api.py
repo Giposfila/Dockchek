@@ -7,12 +7,12 @@ from uuid import UUID
 from fastapi import Depends, FastAPI, HTTPException, Request, Response, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from psycopg import Error
 from pydantic import BaseModel, EmailStr, Field
 
-from . import accounts, checks, profiles, reporting
+from . import accounts, checks, file_storage, profiles, reporting
 from .database import connect, initialize
 
 
@@ -121,6 +121,23 @@ def report(user: User, id: UUID):
         reporting.export(user.id, id).content,
         media_type="application/json",
         headers={"Content-Disposition": f'attachment; filename="dockcheck-{id}.json"'},
+    )
+
+
+@app.get("/checks/{id}/document")
+def original(user: User, id: UUID):
+    doc = checks.get_original(user.id, id)
+    path = file_storage.path(doc.storage_key)
+    if not path.is_file():
+        raise HTTPException(404, "Оригинал документа недоступен")
+    return FileResponse(
+        path,
+        filename=doc.file_name,
+        media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        headers={
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
     )
 
 

@@ -312,3 +312,83 @@ textarea {
 .copy-quote {
   font-size: 14px;
 }
+
+main.wrap:has(.review-layout) {
+  width: min(1640px, 96%);
+}
+.review-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(330px, 1fr);
+  gap: 20px;
+  align-items: start;
+  margin-top: 24px;
+}
+.document-panel {
+  background: white;
+  border: 1px solid #dbe4f3;
+  border-radius: 12px;
+  overflow: hidden;
+  position: sticky;
+  top: 16px;
+  min-width: 0;
+}
+.document-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  padding: 14px 18px;
+}
+.document-toolbar h3 {
+  margin: 0;
+  font-size: 19px;
+  letter-spacing: -.02em;
+}
+#preview-status, .document-note {
+  font-size: 13px;
+}
+#preview-zoom {
+  padding: 4px 8px;
+  font-size: 13px;
+  border: 1px solid #dbe4f3;
+}
+#document-frame {
+  display: block;
+  width: 100%;
+  height: min(74vh, 840px);
+  border: 0;
+  background: #e8edf5;
+}
+.document-note {
+  margin: 0;
+  padding: 10px 18px;
+}
+.findings-panel {
+  min-width: 0;
+}
+.findings-panel > .row {
+  margin-top: 0;
+}
+.findings-panel select {
+  max-width: 100%;
+  font-size: 14px;
+}
+.find-in-document {
+  font-size: 14px;
+}
+.find-in-document:disabled {
+  cursor: default;
+  color: #64748b;
+}
+@media (max-width: 900px) {
+  .review-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .document-panel {
+    position: static;
+  }
+  #document-frame {
+    height: 65vh;
+  }
+}
