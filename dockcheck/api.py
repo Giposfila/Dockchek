@@ -116,11 +116,15 @@ def completed(user: User, id: UUID):
 
 
 @app.get("/checks/{id}/report")
-def report(user: User, id: UUID):
+def report(user: User, id: UUID, format: Literal["json", "docx"] = "json"):
     return Response(
-        reporting.export(user.id, id).content,
-        media_type="application/json",
-        headers={"Content-Disposition": f'attachment; filename="dockcheck-{id}.json"'},
+        reporting.export(user.id, id, format).content,
+        media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        if format == "docx"
+        else "application/json",
+        headers={
+            "Content-Disposition": f'attachment; filename="dockcheck-{id}.{format}"'
+        },
     )
 
 

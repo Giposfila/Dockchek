@@ -130,6 +130,16 @@ class DocumentCheck:
 BASE = "SELECT c.*,d.file_name FROM checks c JOIN documents d ON c.document_id=d.id WHERE d.owner_id=%s"
 
 
+def recover_interrupted(db):
+    # A running worker holds a session-level advisory lock until it finishes.
+    # A disconnected worker releases it automatically, including after a crash.
+    db.execute("""
+        UPDATE checks SET state='failed'
+        WHERE state='running'
+          AND pg_try_advisory_xact_lock(hashtextextended('dockcheck:' || id::text, 0))
+        """)
+
+
 def start(owner_id, document_id, version_ref, previous_id=None):
     with connect() as db:
         doc = Document(
@@ -154,9 +164,15 @@ def start(owner_id, document_id, version_ref, previous_id=None):
             "INSERT INTO checks(document_id,number,previous_id,profile_id,profile_name) SELECT %s,%s,%s,id,name FROM profiles WHERE id=%s RETURNING id",
             (doc.id, v.number, previous_id, v.profile_id),
         ).fetchone()
-    check = DocumentCheck(row["id"], doc, rules)
-    if not DocumentAnalyzer().run(check):
-        raise HTTPException(500, "Проверка не завершена. Повторите запуск.")
+        # Acquire the lock before the new running check becomes visible to recovery.
+        db.execute(
+            "SELECT pg_advisory_lock(hashtextextended('dockcheck:' || %s::text, 0))",
+            (row["id"],),
+        )
+        db.commit()
+        check = DocumentCheck(row["id"], doc, rules)
+        if not DocumentAnalyzer().run(check):
+            raise HTTPException(500, "Проверка не завершена. Повторите запуск.")
     return get_completed(owner_id, check.id)
 
 

@@ -17,11 +17,12 @@ def required(row):
 
 
 def initialize():
-    from .checks import upgrade_locations
+    from .checks import recover_interrupted, upgrade_locations
     from .profiles import seed
 
     with connect() as db:
         db.execute("SELECT pg_advisory_xact_lock(719432)")
         db.execute(Path(__file__).with_name("schema.sql").read_text())
         seed(db)
+        recover_interrupted(db)
         upgrade_locations(db)

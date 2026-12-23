@@ -1,8 +1,12 @@
+from io import BytesIO
 from pathlib import Path
+from zipfile import ZipFile
 
 import pytest
 from fastapi.testclient import TestClient
+from lxml import etree
 
+from dockcheck.analyzer import DocumentAnalyzer
 from dockcheck.api import app
 from dockcheck.database import connect, initialize
 from dockcheck.stu import RULES
@@ -22,7 +26,7 @@ def login(c, email):
     assert c.post("/login", json=body).status_code == 200
 
 
-def test_workflow(client):
+def test_workflow(client, monkeypatch):
     c = client
     assert c.get("/checks").status_code == 401
     login(c, "first@example.org")
@@ -92,14 +96,66 @@ def test_workflow(client):
     assert c.get(f"/checks/{legacy}").json() == migrated
     path = "/checks/" + previous
     assert c.get(path + "/report").json()["items"] == row["items"]
+    report = c.get(path + "/report?format=docx")
+    assert report.status_code == 200
+    assert (
+        report.headers["content-type"]
+        == "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    )
+    assert report.headers["content-disposition"].endswith('.docx"')
+    with ZipFile(BytesIO(report.content)) as archive:
+        assert archive.testzip() is None
+        document = etree.fromstring(archive.read("word/document.xml"))
+        text = "\n".join(
+            document.xpath("//w:t/text()", namespaces={"w": document.nsmap["w"]})
+        )
+        assert row["file_name"] in text
+        assert row["profile_name"] in text
+        assert "Сводка" in text
+        assert all(item["requirement"] in text for item in row["items"])
+        assert "Сравнение с предыдущей проверкой" in text
+    assert c.get(path + "/report?format=pdf").status_code == 422
     assert c.get(path).json() == row
+
+    # Simulate a check abandoned by an older process before it saved results.
+    with connect() as db:
+        abandoned = db.execute(
+            """
+            INSERT INTO checks(document_id,profile_id,number,profile_name)
+            SELECT document_id,profile_id,number,profile_name FROM checks WHERE id=%s
+            RETURNING id
+            """,
+            (previous,),
+        ).fetchone()["id"]
+
+    original_run = DocumentAnalyzer.run
+
+    def run_with_recovery(analyzer, check):
+        initialize()
+        with connect() as db:
+            state = db.execute(
+                "SELECT state FROM checks WHERE id=%s", (check.id,)
+            ).fetchone()
+            assert state["state"] == "running"
+            old = db.execute(
+                "SELECT state FROM checks WHERE id=%s", (abandoned,)
+            ).fetchone()
+            assert old["state"] == "failed"
+        return original_run(analyzer, check)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(DocumentAnalyzer, "run", run_with_recovery)
+        assert c.post("/checks", json=body).status_code == 201
+    initialize()
+    assert c.get(path).json() == row
+    assert c.get(f"/checks/{abandoned}/report?format=docx").status_code == 404
     c.post("/logout")
     login(c, "admin@example.org")
     with connect() as db:
         db.execute("UPDATE accounts SET role='admin' WHERE email='admin@example.org'")
     assert c.get("/checks").json() == []
     assert c.post("/checks", json=body).status_code == 404
-    for suffix in ("", "/report", "/document"):
+    for suffix in ("", "/report", "/report?format=docx", "/document"):
         assert c.get(path + suffix).status_code == 404
     base = "/admin/profiles/" + profile["profile_id"]
     assert c.delete(base + "/1").status_code == 409

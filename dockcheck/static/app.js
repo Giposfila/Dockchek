@@ -320,6 +320,14 @@ const badges = (c) =>
   Object.entries(c.summary)
     .map(([k, n]) => `<span class="badge ${k}">${labels[k]} · ${n}</span>`)
     .join("");
+function successNotice(summary) {
+  if (summary.error || summary.warning) return "";
+  if (!summary.ok)
+    return '<p class="check-notice manual">Все требования требуют ручной проверки.</p>';
+  if (summary.manual)
+    return '<p class="check-notice ok">Все автоматически проверенные требования выполнены. Оставшиеся пункты необходимо проверить вручную.</p>';
+  return '<p class="check-notice ok">Все требования выбранного профиля выполнены. Ошибок и предупреждений нет.</p>';
+}
 $("#history").onclick = async () => {
   const rows = await api("/checks");
   page(
@@ -415,8 +423,9 @@ function show(c) {
   const opts = (arr) => arr.map((x) => `<option>${esc(x)}</option>`).join("");
   page(
     title(c) +
-      `<div class="row"><button id="repeat" class="primary">Проверить исправления</button><a href="/checks/${c.id}/report" download>Скачать отчёт JSON ↓</a></div>` +
+      `<div class="row"><button id="repeat" class="primary">Проверить исправления</button><a href="/checks/${c.id}/report?format=docx" download>Скачать отчёт DOCX ↓</a><a href="/checks/${c.id}/report" download>JSON ↓</a></div>` +
       badges(c) +
+      successNotice(c.summary) +
       (c.comparison
         ? `<details><summary>Сравнение с предыдущей проверкой</summary>${c.comparison.map((d) => `<p>${esc(d.code)} · ${labels[d.before] || "—"} → ${labels[d.after] || "—"} ${d.changed ? " · Условия изменились" : ""}</p>`).join("")}</details>`
         : "") +

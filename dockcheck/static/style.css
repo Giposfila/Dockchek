@@ -231,6 +231,12 @@ summary span,
   background: #e7edfa;
   color: #374d78;
 }
+.check-notice {
+  padding: 12px 16px;
+  border-radius: 8px;
+  margin: 12px 0;
+  line-height: 1.5;
+}
 #message {
   position: fixed;
   bottom: 18px;
