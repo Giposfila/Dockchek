@@ -28,6 +28,9 @@ def test_workflow(client):
     login(c, "first@example.org")
     assert c.get("/admin/profiles").status_code == 403
     profile = c.get("/profiles").json()[0]
+    assert (
+        c.delete("/admin/profiles/" + profile["profile_id"] + "/1").status_code == 403
+    )
     assert c.post("/documents", files={"file": ("a.docx", b"wrong")}).status_code == 422
     assert c.post("/documents", files={"file": ("a.pdf", b"wrong")}).status_code == 415
     previous = None
@@ -99,6 +102,7 @@ def test_workflow(client):
     for suffix in ("", "/report", "/document"):
         assert c.get(path + suffix).status_code == 404
     base = "/admin/profiles/" + profile["profile_id"]
+    assert c.delete(base + "/1").status_code == 409
     assert c.post(base + "/draft").json()["number"] == 2
     assert c.post(base + "/2/publish").status_code == 422
     specs = [r.model_dump() for r in RULES[:3]]
@@ -107,6 +111,29 @@ def test_workflow(client):
     assert c.post(base + "/2/publish").status_code == 200
     assert c.put(base + "/2/rules", json=[]).status_code == 409
     assert c.post(base + "/1/archive").status_code == 200
+    assert c.delete(base + "/1").status_code == 409
+    assert c.delete(base + "/2").status_code == 409
+    assert c.post(base + "/draft").json()["number"] == 3
+    assert c.put(base + "/3/rules", json=specs).status_code == 200
+    assert c.delete(base + "/3").status_code == 200
+    assert c.delete(base + "/3").status_code == 404
+    versions = next(
+        p["versions"]
+        for p in c.get("/admin/profiles").json()
+        if p["id"] == profile["profile_id"]
+    )
+    assert [(v["number"], v["state"]) for v in versions] == [
+        (2, "published"),
+        (1, "archived"),
+    ]
+    with connect() as db:
+        assert (
+            db.execute(
+                "SELECT count(*) AS n FROM rules WHERE profile_id=%s AND number=3",
+                (profile["profile_id"],),
+            ).fetchone()["n"]
+            == 0
+        )
     c.post("/login", json={"email": "first@example.org", "password": "test-password"})
     assert c.post("/checks", json=body).status_code == 409
     assert c.get(path).json() == row

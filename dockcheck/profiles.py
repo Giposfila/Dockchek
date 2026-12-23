@@ -162,6 +162,14 @@ class ProfileVersion(Reference):
             self.args(),
         )
 
+    def deleteDraft(self, db):
+        self.expect("draft")
+        db.execute("DELETE FROM rules WHERE profile_id=%s AND number=%s", self.args())
+        db.execute(
+            "DELETE FROM profile_versions WHERE profile_id=%s AND number=%s",
+            self.args(),
+        )
+
 
 class RequirementProfile(ProfileInfo):
     id: UUID

@@ -171,6 +171,12 @@ def rules(id: UUID, number: int, body: list[profiles.Rule]):
         profiles.version(db, id, number, True).setRules(db, body)
 
 
+@app.delete("/admin/profiles/{id}/{number}", dependencies=[Depends(admin)])
+def delete_draft(id: UUID, number: int):
+    with connect() as db:
+        profiles.version(db, id, number, True).deleteDraft(db)
+
+
 @app.post("/admin/profiles/{id}/{number}/{action}", dependencies=[Depends(admin)])
 def transition(id: UUID, number: int, action: Literal["publish", "archive"]):
     with connect() as db:

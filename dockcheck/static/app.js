@@ -515,60 +515,6 @@ function show(c) {
       console.error(error);
     });
 }
-const admin = "/admin/profiles";
-async function manage() {
-  const rows = await api(admin);
-  page(
-    '<h1>Профили требований</h1><button class="primary" id="create">Создать профиль</button>' +
-      rows
-        .map(
-          (p) =>
-            `<article id="p${p.id}"><h2>${esc(p.name)}</h2><p>${esc(p.scope)}</p><button class="edit">Изменить</button><button class="draft">Новый черновик</button>${p.versions.map((v) => `<details><summary>v${v.number} · ${{ draft: "Черновик", published: "Опубликована", archived: "Архив" }[v.state]}</summary><textarea aria-label="Правила JSON" ${v.state === "draft" ? "" : "readonly"}>${esc(JSON.stringify(v.rules, null, 2))}</textarea>${v.state === "draft" ? '<button class="save">Сохранить</button><button class="publish">Сохранить и опубликовать</button>' : v.state === "published" ? '<button class="archive">В архив</button>' : ""}</details>`).join("")}</article>`,
-        )
-        .join(""),
-  );
-  async function edit(p) {
-    const name = prompt("Название", p?.name || "");
-    if (!name) return;
-    const scope = prompt("Область применения", p?.scope || "");
-    if (scope) {
-      await api(admin + (p ? "/" + p.id : ""), p ? "PUT" : "POST", {
-        name,
-        scope,
-      });
-      await manage();
-    }
-  }
-  $("#create").onclick = () => edit();
-  for (const p of rows) {
-    const el = $("#p" + p.id),
-      base = admin + "/" + p.id;
-    el.querySelector(".edit").onclick = () => edit(p);
-    el.querySelector(".draft").onclick = async () => {
-      const v = await api(base + "/draft", "POST");
-      if (p.versions.length)
-        await api(base + "/" + v.number + "/rules", "PUT", p.versions[0].rules);
-      await manage();
-    };
-    el.querySelectorAll("details").forEach((d, i) =>
-      d.querySelectorAll("button").forEach(
-        (b) =>
-          (b.onclick = async () => {
-            const path = base + "/" + p.versions[i].number + "/";
-            if (b.className !== "archive")
-              await api(
-                path + "rules",
-                "PUT",
-                JSON.parse(d.querySelector("textarea").value),
-              );
-            if (b.className !== "save" && confirm(b.textContent + "?"))
-              await api(path + b.className, "POST");
-            await manage();
-          }),
-      ),
-    );
-  }
-}
 $("#manage").onclick = manage;
 api("/me")
   .then(session)
