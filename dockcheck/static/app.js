@@ -26,6 +26,10 @@ function message(t) {
   $("#message").hidden = false;
   timer = setTimeout(() => ($("#message").hidden = true), 5500);
 }
+function setCurrentTab(id) {
+  $("nav [aria-current]")?.removeAttribute("aria-current");
+  if (id) $("#" + id).setAttribute("aria-current", "page");
+}
 window.onunhandledrejection = (e) => message(e.reason.message);
 class ConnectionError extends Error {}
 
@@ -140,6 +144,7 @@ async function session(u) {
   $("#check-options").hidden = !u || !selectedFile;
   output.replaceChildren();
   if (!u) {
+    setCurrentTab();
     form.reset();
     profileVersion = null;
     clearFile();
@@ -205,6 +210,7 @@ function clearFile() {
   $("#progress").textContent = "";
 }
 async function prepare(old, keepFile = false) {
+  setCurrentTab("newCheck");
   previous = old?.id || null;
   output.hidden = true;
   workspace.hidden = false;
@@ -330,6 +336,7 @@ function successNotice(summary) {
 }
 $("#history").onclick = async () => {
   const rows = await api("/checks");
+  setCurrentTab("history");
   page(
     "<h1>История проверок</h1>" +
       (rows

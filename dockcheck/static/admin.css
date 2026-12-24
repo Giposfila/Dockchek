@@ -2,7 +2,6 @@
 main.wrap:has(.admin-page) { width:min(1580px,96%); }
 #output:has(.admin-page) { margin:30px auto 42px; }
 .admin-page { color:var(--ink); }
-body:has(#output:not([hidden]) .admin-page) #manage { color:var(--accent-strong); background:var(--tint); }
 .admin-page p { color:var(--muted); }
 .admin-page h1,.admin-page h2,.admin-page h3 { margin:0; letter-spacing:-.035em; }
 .admin-page button { font-size:13px; font-weight:650; }

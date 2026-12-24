@@ -5,6 +5,7 @@
   --canvas:#f4f7fc; --tint:#edf3ff; --tint-hover:#dfebff; --tint-line:#d5e2fa;
   --dash:#bccde8; --link:#355a92; --quote:#faf7ef;
   --error-bg:#f5e5dd; --error-ink:#a54d2e; --warning-bg:#f6efd6; --warning-ink:#856f23;
+  --logout-bg:#ffe4e6; --logout-ink:#9f1239;
 }
 :root[data-theme="dark"] {
   color-scheme:dark; color:var(--ink); background:var(--canvas);
@@ -13,6 +14,7 @@
   --tint:#233451; --tint-hover:#2c4266; --tint-line:#3a5278; --dash:#4b6386;
   --link:#a5c1ff; --quote:#302d27;
   --error-bg:#462e28; --error-ink:#ffb58f; --warning-bg:#3e3522; --warning-ink:#e6cb7d;
+  --logout-bg:#4c2030; --logout-ink:#fecdd3;
 }
 .theme-switch { display:inline-flex; align-items:center; justify-content:center; gap:10px; min-height:40px; padding:8px 12px; border:1px solid var(--line); border-radius:999px; background:var(--paper); color:var(--ink); font-size:12px; cursor:pointer; }
 .theme-switch:hover { border-color:var(--accent); }
@@ -123,6 +125,8 @@ body:has(#workspace[hidden]) #landing-footer { display:none; }
 :root[data-theme="dark"] :is(button,a) { color:var(--link); }
 :root[data-theme="dark"] :is(.primary,.button-primary) { color:white; background:var(--accent); }
 :root[data-theme="dark"] :is(button,a):hover { background:var(--tint-hover); }
+:root .topbar nav button[aria-current="page"] { color:var(--accent-strong); background:var(--tint); }
+.topbar nav #logout:is(:hover,:focus-visible):not(:disabled) { color:var(--logout-ink); background:var(--logout-bg); }
 :root[data-theme="dark"] .error { background:var(--error-bg); color:var(--error-ink); }
 :root[data-theme="dark"] .warning { background:var(--warning-bg); color:var(--warning-ink); }
 :root[data-theme="dark"] .ok { background:#203e37; color:#91e4bf; }

@@ -73,6 +73,7 @@ async function manage() {
 function renderAdminCatalog(rows) {
   adminNavigationGuard = null;
   adminUnloadGuard = null;
+  setCurrentTab("manage");
   page(`<section class="admin-page admin-catalog"><div class="admin-heading"><div><p class="admin-kicker">Профили требований</p><h1>Стандарты оформления</h1><p>Выберите стандарт, чтобы открыть его версии и правила проверки.</p></div><button id="admin-create-standard" class="primary">+ Новый стандарт</button></div>
     <div class="admin-standard-grid">${rows.map((p, index) => {
       const published = p.versions.filter((v) => v.state === "published").sort((a,b) => b.number-a.number)[0];
