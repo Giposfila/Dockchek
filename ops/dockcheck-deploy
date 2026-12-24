@@ -1,0 +1,91 @@
+#!/bin/bash
+set -Eeuo pipefail
+umask 077
+export PATH=/usr/local/bin:/usr/bin:/bin
+export GIT_TERMINAL_PROMPT=0
+export LC_ALL=C
+
+repo=/opt/projects/dockchek
+state="$HOME/.local/state/dockcheck-deploy"
+branch=main
+workflow_api=https://api.github.com/repos/Giposfila/Dockchek/actions/workflows/ci.yml/runs
+image=dockcheck-app:latest
+mkdir -p "$state"
+exec 9>"$state/lock"
+flock -n 9 || exit 0
+trap 'printf "DockCheck deploy failed at line %s (status %s)\n" "$LINENO" "$?" >&2' ERR
+
+cd "$repo"
+checkout=$(git branch --show-current)
+changes=$(git status --porcelain)
+if [[ "$checkout" != "$branch" || -n "$changes" ]]; then
+    echo "Expected a clean checkout of $branch. Deploy skipped." >&2
+    exit 1
+fi
+
+timeout 45s git fetch --quiet origin "refs/heads/$branch:refs/remotes/origin/$branch"
+target=$(git rev-parse "refs/remotes/origin/$branch")
+touch "$state/last-fetch"
+deployed=$(cat "$state/deployed-revision" 2>/dev/null || true)
+rejected=$(cat "$state/rejected-revision" 2>/dev/null || true)
+if [[ "$target" == "$deployed" || "$target" == "$rejected" ]]; then
+    exit 0
+fi
+
+# Fail closed when GitHub is unavailable or the exact commit has no successful push run.
+runs=$(curl -fsS --max-time 12 --get \
+    --header 'Accept: application/vnd.github+json' \
+    --data-urlencode "branch=$branch" --data-urlencode 'event=push' \
+    --data-urlencode "head_sha=$target" --data-urlencode 'per_page=1' "$workflow_api")
+approved=$(python3 -c '
+import json
+import sys
+
+branch, target = sys.argv[1:]
+runs = json.load(sys.stdin)["workflow_runs"]
+print(any(
+    run["head_sha"] == target
+    and run["head_branch"] == branch
+    and run["event"] == "push"
+    and run["status"] == "completed"
+    and run["conclusion"] == "success"
+    for run in runs
+))
+' "$branch" "$target" <<< "$runs")
+if [[ "$approved" != True ]]; then
+    exit 0
+fi
+
+wait_for_https() {
+    curl -fsS --max-time 8 --retry 2 --retry-all-errors --retry-delay 2 \
+        --resolve dockcheck.ru:443:127.0.0.1 \
+        -o /dev/null https://dockcheck.ru/openapi.json
+}
+
+printf 'Deploying CI-approved commit %s from %s\n' "$target" "$branch"
+git merge --ff-only "$target"
+test "$(git rev-parse HEAD)" = "$target"
+app_container=$(docker compose ps -q app)
+previous_image=
+if [[ -n "$app_container" ]]; then
+    previous_image=$(docker inspect --format '{{.Image}}' "$app_container")
+fi
+
+timeout 8m docker compose build app
+if docker compose up -d --no-deps --no-build --wait --wait-timeout 60 app && wait_for_https; then
+    printf '%s\n' "$target" > "$state/deployed-revision.tmp"
+    mv "$state/deployed-revision.tmp" "$state/deployed-revision"
+    rm -f "$state/rejected-revision"
+    printf 'DockCheck deployed %s and passed HTTPS check\n' "$target"
+    exit 0
+fi
+
+printf '%s\n' "$target" > "$state/rejected-revision"
+printf 'Deployment of %s did not pass health checks\n' "$target" >&2
+if [[ -n "$previous_image" ]]; then
+    docker image tag "$previous_image" "$image"
+    docker compose up -d --no-deps --no-build --wait --wait-timeout 60 app
+    wait_for_https
+    printf 'Previous app image restored\n' >&2
+fi
+exit 1
