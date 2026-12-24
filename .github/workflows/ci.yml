@@ -28,3 +28,9 @@ jobs:
         run: uv run --locked python -m pytest -q
       - name: Run Ruff
         run: uv run --locked ruff check dockcheck tests local.py
+      - name: Verify the application image with private source files
+        run: |
+          chmod -R go-rwx dockcheck
+          docker build --tag dockcheck-ci .
+          docker run --rm --network none --entrypoint python dockcheck-ci \
+            -c 'from dockcheck.api import app; assert app.title == "DockCheck"'
