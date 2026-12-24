@@ -11,6 +11,14 @@ from dockcheck.server import serve
 
 @contextmanager
 def postgres(root):
+    """Запускает локальную PostgreSQL и настраивает приложение для работы с ней.
+
+    Args:
+        root (str | Path): Каталог для базы, журнала и загружаемых документов.
+
+    Yields:
+        None: Внутри контекста база доступна через локальный Unix-сокет.
+    """
     root = Path(root).resolve()
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
     db = root / "db"

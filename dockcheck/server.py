@@ -7,6 +7,15 @@ import uvicorn
 
 
 def serve(port=8000, host="127.0.0.1"):
+    """Запускает Uvicorn на TCP-сокете с ограниченным MSS.
+
+    Args:
+        port (int): Порт, на котором слушает приложение.
+        host (str): Адрес интерфейса для прослушивания.
+
+    Returns:
+        None: Вызов блокируется до остановки сервера.
+    """
     config = uvicorn.Config("dockcheck.api:app", host=host, port=port)
     with config.bind_socket() as listener:
         # Prevent stalled large requests on affected Linux loopback interfaces.

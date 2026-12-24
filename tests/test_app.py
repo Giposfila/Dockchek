@@ -15,11 +15,28 @@ from local import postgres
 
 @pytest.fixture(scope="module")
 def client(tmp_path_factory):
+    """Предоставляет HTTP-клиент приложения с отдельной тестовой PostgreSQL.
+
+    Args:
+        tmp_path_factory (TempPathFactory): Фабрика временных каталогов pytest.
+
+    Yields:
+        TestClient: Клиент, работающий до завершения тестового модуля.
+    """
     with postgres(tmp_path_factory.mktemp("dc")), TestClient(app) as c:
         yield c
 
 
 def login(c, email):
+    """Регистрирует тестового пользователя и входит в его учётную запись.
+
+    Args:
+        c (TestClient): HTTP-клиент тестового приложения.
+        email (str): Адрес тестового пользователя.
+
+    Returns:
+        None: Тест сверяет коды регистрации, повторной регистрации и входа.
+    """
     body = {"email": email, "password": "test-password"}
     assert c.post("/register", json=body).status_code == 201
     assert c.post("/register", json=body).status_code == 409
@@ -27,6 +44,15 @@ def login(c, email):
 
 
 def test_workflow(client, monkeypatch):
+    """Проверяет сценарий от загрузки DOCX до отчёта и повторной проверки.
+
+    Args:
+        client (TestClient): Клиент с отдельной тестовой базой.
+        monkeypatch (MonkeyPatch): Фикстура для подмены работы анализатора.
+
+    Returns:
+        None: Тест также сверяет права доступа и восстановление после сбоя.
+    """
     c = client
     assert c.get("/checks").status_code == 401
     login(c, "first@example.org")
@@ -131,6 +157,15 @@ def test_workflow(client, monkeypatch):
     original_run = DocumentAnalyzer.run
 
     def run_with_recovery(analyzer, check):
+        """Запускает восстановление в момент обработки текущей проверки.
+
+        Args:
+            analyzer (DocumentAnalyzer): Экземпляр анализатора.
+            check (DocumentCheck): Проверка с активной блокировкой.
+
+        Returns:
+            bool: Результат исходного запуска анализатора.
+        """
         initialize()
         with connect() as db:
             state = db.execute(

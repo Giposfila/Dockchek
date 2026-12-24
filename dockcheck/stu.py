@@ -6,6 +6,19 @@ RULES = []
 
 
 def add(code, section, title, value, advice, severity="error"):
+    """Добавляет правило в начальный набор требований СТУ.
+
+    Args:
+        code (str): Код правила и соответствующего параметра.
+        section (str): Раздел стандарта.
+        title (str): Название требования.
+        value (str | float | list | None): Критерий или None для ручной проверки.
+        advice (str): Подсказка по исправлению.
+        severity (str): Уровень важности, error или warning.
+
+    Returns:
+        None: Созданное правило добавляется в RULES.
+    """
     RULES.append(
         Rule(
             code=code,

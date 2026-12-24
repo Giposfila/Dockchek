@@ -39,6 +39,14 @@ class RuleResult(Model):
     explanation: str
 
     def details(self, rule):
+        """Объединяет описание правила с результатом его проверки.
+
+        Args:
+            rule (Rule): Исходное правило с критерием и рекомендацией.
+
+        Returns:
+            dict: Данные правила и результат для отображения или выгрузки.
+        """
         return {**rule.model_dump(), **self.model_dump()}
 
 
@@ -54,6 +62,14 @@ class Rule(Model):
     advice: str
 
     def valid_type(self, parameters):
+        """Проверяет, соответствует ли критерий типу параметра.
+
+        Args:
+            parameters (dict[str, bool]): Реестр параметров, где True отмечает числовые.
+
+        Returns:
+            bool: Поддерживается ли параметр и допустим ли тип критерия.
+        """
         if self.parameter not in parameters:
             return False
         numeric = parameters[self.parameter]
@@ -65,17 +81,42 @@ class Rule(Model):
         return all(isinstance(x, float) == numeric for x in choices)
 
     def matches(self, value):
+        """Сопоставляет фактическое значение с критерием правила.
+
+        Args:
+            value (str | float): Фактическое значение параметра.
+
+        Returns:
+            bool: Совпало ли значение, входит ли оно в список или лежит ли в диапазоне.
+        """
         c = self.criterion
         if isinstance(c, dict):
             return c["min"] <= value <= c["max"]
         return value in c if isinstance(c, list) else value == c
 
     def manual(self, reason):
+        """Помечает правило как требующее ручной проверки.
+
+        Args:
+            reason (str): Причина, по которой результат надо оценить вручную.
+
+        Returns:
+            RuleResult: Результат со статусом manual и пояснением.
+        """
         return RuleResult(
             code=self.code, status="manual", explanation=reason + " Проверьте вручную."
         )
 
     def evaluate(self, data):
+        """Оценивает правило по измерениям из документа.
+
+        Args:
+            data (Parameters | dict): Значения параметров с метками мест и доступными
+                цитатами.
+
+        Returns:
+            RuleResult: Статус правила и список обнаруженных отклонений.
+        """
         if not self.automatable:
             return self.manual("Нужна экспертная оценка.")
         samples = data.get(self.parameter, [])
@@ -109,13 +150,34 @@ class ProfileVersion(Reference):
     state: str
 
     def args(self):
+        """Собирает составной ключ версии для SQL-запросов.
+
+        Returns:
+            tuple[UUID, int]: Идентификатор профиля и номер версии.
+        """
         return self.profile_id, self.number
 
     def expect(self, state):
+        """Проверяет допустимость действия для текущего состояния версии.
+
+        Args:
+            state (str): Состояние, требуемое для операции.
+
+        Returns:
+            None: Если состояния расходятся, возникает ошибка HTTP 409.
+        """
         if self.state != state:
             raise HTTPException(409, "Операция недоступна для этой версии")
 
     def rules(self, db):
+        """Загружает правила, закреплённые за этой версией.
+
+        Args:
+            db (Connection): Открытое соединение с PostgreSQL.
+
+        Returns:
+            list[Rule]: Правила в порядке их кодов.
+        """
         return [
             Rule(**r["spec"])
             for r in db.execute(
@@ -125,6 +187,15 @@ class ProfileVersion(Reference):
         ]
 
     def setRules(self, db, rules):
+        """Заменяет правила черновика и проверяет уникальность кодов.
+
+        Args:
+            db (Connection): Соединение в транзакции редактирования.
+            rules (list[Rule]): Полный новый набор правил.
+
+        Returns:
+            None: Набор записывается в таблицу правил.
+        """
         self.expect("draft")
         if len({r.code for r in rules}) != len(rules):
             raise HTTPException(422, "Коды правил должны быть уникальными")
@@ -136,6 +207,14 @@ class ProfileVersion(Reference):
             )
 
     def publish(self, db):
+        """Проверяет настройки черновика и делает версию доступной для проверки.
+
+        Args:
+            db (Connection): Соединение в транзакции публикации.
+
+        Returns:
+            None: Состояние меняется на published при корректном наборе правил.
+        """
         self.expect("draft")
         from .stu import PARAMETERS
 
@@ -156,6 +235,14 @@ class ProfileVersion(Reference):
         )
 
     def archive(self, db):
+        """Убирает опубликованную версию из списка вариантов для новых проверок.
+
+        Args:
+            db (Connection): Соединение в транзакции архивации.
+
+        Returns:
+            None: Состояние версии меняется на archived.
+        """
         self.expect("published")
         db.execute(
             "UPDATE profile_versions SET state='archived' WHERE profile_id=%s AND number=%s",
@@ -163,6 +250,14 @@ class ProfileVersion(Reference):
         )
 
     def deleteDraft(self, db):
+        """Удаляет версию в состоянии черновика и все её правила.
+
+        Args:
+            db (Connection): Соединение в транзакции удаления.
+
+        Returns:
+            None: Записи черновика удаляются из PostgreSQL.
+        """
         self.expect("draft")
         db.execute("DELETE FROM rules WHERE profile_id=%s AND number=%s", self.args())
         db.execute(
@@ -175,6 +270,14 @@ class RequirementProfile(ProfileInfo):
     id: UUID
 
     def createDraft(self, db):
+        """Блокирует профиль и выделяет следующий номер версии.
+
+        Args:
+            db (Connection): Соединение в транзакции создания черновика.
+
+        Returns:
+            ProfileVersion: Сохранённый черновик с присвоенным номером.
+        """
         required(
             db.execute(
                 "SELECT id FROM profiles WHERE id=%s FOR UPDATE", (self.id,)
@@ -189,6 +292,17 @@ class RequirementProfile(ProfileInfo):
 
 
 def version(db, profile_id, number, edit=False):
+    """Загружает версию с блокировкой чтения или редактирования.
+
+    Args:
+        db (Connection): Соединение в текущей транзакции.
+        profile_id (UUID): Идентификатор профиля.
+        number (int): Номер версии.
+        edit (bool): Нужна ли исключительная блокировка для изменения.
+
+    Returns:
+        ProfileVersion: Найденная версия профиля.
+    """
     return ProfileVersion(
         **required(
             db.execute(
@@ -201,18 +315,45 @@ def version(db, profile_id, number, edit=False):
 
 
 def get_published(db, profile_id, number):
+    """Проверяет, что указанная версия доступна для новой проверки.
+
+    Args:
+        db (Connection): Открытое соединение с PostgreSQL.
+        profile_id (UUID): Идентификатор профиля.
+        number (int): Номер версии.
+
+    Returns:
+        ProfileVersion: Опубликованная версия профиля.
+    """
     v = version(db, profile_id, number)
     v.expect("published")
     return v
 
 
 def list_published(db):
+    """Получает опубликованные варианты для формы запуска проверки.
+
+    Args:
+        db (Connection): Открытое соединение с PostgreSQL.
+
+    Returns:
+        list[dict]: Профили и их опубликованные версии, отсортированные по названию и
+            номеру.
+    """
     return db.execute(
         "SELECT name,scope,v.* FROM profiles JOIN profile_versions v ON id=profile_id WHERE state='published' ORDER BY name,number DESC"
     ).fetchall()
 
 
 def catalog(db):
+    """Собирает все профили со всеми версиями и правилами.
+
+    Args:
+        db (Connection): Открытое соединение с PostgreSQL.
+
+    Returns:
+        list[dict]: Полный каталог для административного интерфейса.
+    """
     rows = db.execute("SELECT * FROM profiles ORDER BY name").fetchall()
     for row in rows:
         row["versions"] = db.execute(
@@ -225,6 +366,16 @@ def catalog(db):
 
 
 def save_profile(db, info, id=None):
+    """Создаёт профиль или обновите его сведения по идентификатору.
+
+    Args:
+        db (Connection): Соединение в транзакции редактирования.
+        info (ProfileInfo): Название и область применения профиля.
+        id (UUID | None): Идентификатор для обновления. Если не передан, создаётся профиль.
+
+    Returns:
+        dict: Запись профиля после сохранения.
+    """
     if id:
         return required(
             db.execute(
@@ -239,12 +390,29 @@ def save_profile(db, info, id=None):
 
 
 def draft(db, id):
+    """Создаёт черновую версию существующего профиля.
+
+    Args:
+        db (Connection): Соединение в транзакции создания.
+        id (UUID): Идентификатор профиля.
+
+    Returns:
+        ProfileVersion: Созданный черновик.
+    """
     return RequirementProfile(
         **required(db.execute("SELECT * FROM profiles WHERE id=%s", (id,)).fetchone())
     ).createDraft(db)
 
 
 def seed(db):
+    """Публикует исходный профиль СТУ при первом запуске.
+
+    Args:
+        db (Connection): Соединение в транзакции инициализации.
+
+    Returns:
+        None: Начальные правила записываются, только если каталог пуст.
+    """
     if db.execute("SELECT 1 FROM profiles LIMIT 1").fetchone():
         return
     from .stu import RULES

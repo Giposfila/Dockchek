@@ -23,6 +23,14 @@ INVALID_XML = re.compile(
 
 
 def readable_criterion(value):
+    """Преобразует критерий в текст для отчёта.
+
+    Args:
+        value (str | float | list | dict): Точное значение, список значений или диапазон.
+
+    Returns:
+        str: Критерий в читаемом виде.
+    """
     if isinstance(value, dict):
         return f"от {value['min']:g} до {value['max']:g} включительно"
     if isinstance(value, list):
@@ -31,10 +39,29 @@ def readable_criterion(value):
 
 
 def docx_report(check, generated_at):
+    """Собирает отчёт о проверке как документ Word.
+
+    Args:
+        check (dict): Проверка с результатами, сводкой и необязательным сравнением.
+        generated_at (datetime): Время формирования отчёта.
+
+    Returns:
+        bytes: Содержимое готового DOCX.
+    """
     document = etree.Element(W + "document", nsmap={"w": WORD})
     body = etree.SubElement(document, W + "body")
 
     def paragraph(text, *, size=22, heading=False):
+        """Добавляет текст в тело отчёта.
+
+        Args:
+            text (str): Текст абзаца или нескольких строк.
+            size (int): Размер шрифта в половинах пункта.
+            heading (bool): Нужно ли оформить абзац как заголовок.
+
+        Returns:
+            None: Для каждой строки добавляется абзац WordprocessingML.
+        """
         for line in str(text).splitlines() or [""]:
             p = etree.SubElement(body, W + "p")
             props = etree.SubElement(p, W + "pPr")
@@ -63,6 +90,14 @@ def docx_report(check, generated_at):
             t.text = INVALID_XML.sub("�", line)
 
     def date(value):
+        """Форматирует время отчёта в UTC.
+
+        Args:
+            value (datetime): Дата и время с часовым поясом.
+
+        Returns:
+            str: Дата и время в формате для читателя отчёта.
+        """
         return value.astimezone(UTC).strftime("%d.%m.%Y %H:%M UTC")
 
     paragraph("DockCheck · Отчёт о проверке", size=36, heading=True)
@@ -159,6 +194,15 @@ class CheckReport:
 
     @classmethod
     def build(cls, check, report_format="json"):
+        """Сериализует проверку в выбранном формате.
+
+        Args:
+            check (dict): Подготовленные данные завершённой проверки.
+            report_format (str): Формат json или docx.
+
+        Returns:
+            CheckReport: Время формирования и байты отчёта.
+        """
         now = datetime.now(UTC)
         if report_format == "docx":
             return cls(now, docx_report(check, now))
@@ -171,4 +215,14 @@ class CheckReport:
 
 
 def export(owner_id, check_id, report_format="json"):
+    """Получает результат проверки владельца и подготавливает выгрузку.
+
+    Args:
+        owner_id (UUID): Идентификатор владельца проверки.
+        check_id (UUID): Идентификатор завершённой проверки.
+        report_format (str): Формат json или docx.
+
+    Returns:
+        CheckReport: Объект отчёта с готовыми для скачивания байтами.
+    """
     return CheckReport.build(get_completed(owner_id, check_id), report_format)

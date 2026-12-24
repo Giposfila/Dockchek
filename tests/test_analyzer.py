@@ -11,6 +11,11 @@ from dockcheck.stu import RULES
 
 
 def sample():
+    """Формирует минимальный DOCX с наследуемыми стилями и альбомной страницей.
+
+    Returns:
+        bytes: Байты тестового DOCX.
+    """
     stream = BytesIO()
     with ZipFile(stream, "w") as archive:
         archive.writestr(
@@ -37,6 +42,11 @@ def sample():
 
 
 def test_inheritance_and_orientation():
+    """Проверяет извлечение наследуемого оформления и альбомных полей.
+
+    Returns:
+        None: Несовпадение параметров или цитат приводит к падению теста.
+    """
     raw = sample()
     validate(raw)
     doc = SimpleNamespace(openStream=lambda: BytesIO(raw))
@@ -67,6 +77,11 @@ def test_inheritance_and_orientation():
 
 
 def test_rule_isolation():
+    """Проверяет изоляцию ошибки правила от сбоя всего анализа.
+
+    Returns:
+        None: Тест проверяет вызовы завершения и фиксации сбоя.
+    """
     doc = SimpleNamespace(openStream=lambda: BytesIO(sample()))
     broken = Mock()
     broken.evaluate.side_effect = ValueError
@@ -84,12 +99,26 @@ def test_rule_isolation():
     ("value", "status"), [(10, "ok"), (12, "ok"), (13, "error"), (None, "manual")]
 )
 def test_range(value, status):
+    """Проверяет включённые границы диапазона и отсутствие измерения.
+
+    Args:
+        value (int | None): Тестовое измерение.
+        status (str): Ожидаемый статус результата.
+
+    Returns:
+        None: Тест сравнивает вычисленный и ожидаемый статусы.
+    """
     spec = next(r for r in RULES if r.code == "SIZE").model_dump()
     spec["criterion"] = {"min": 10, "max": 12}
     assert Rule(**spec).evaluate({"SIZE": [("p1", value)]}).status == status
 
 
 def test_all_locations_and_long_paragraph():
+    """Проверяет сохранение всех замечаний и выбор цитаты из длинного абзаца.
+
+    Returns:
+        None: Тест сверяет количество мест и текст последней цитаты.
+    """
     from dockcheck.analyzer import Parameters
 
     data = Parameters()

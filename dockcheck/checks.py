@@ -23,10 +23,24 @@ class Document:
     format: str
 
     def openStream(self):
+        """Открывает оригинал по ключу этого документа.
+
+        Returns:
+            BinaryIO: Поток чтения, который закрывает вызывающая сторона.
+        """
         return file_storage.open_read(self.storage_key)
 
 
 def upload(owner_id, file):
+    """Проверяет загруженный DOCX и сохраняет файл с указанием владельца.
+
+    Args:
+        owner_id (UUID): Идентификатор владельца.
+        file (UploadFile): Файл, полученный в HTTP-запросе.
+
+    Returns:
+        dict: Идентификатор документа, имя файла и дата загрузки.
+    """
     name = (file.filename or "").replace(chr(92), "/").split("/")[-1]
     if not name.lower().endswith(".docx") or chr(0) in name:
         raise HTTPException(415, "Выберите документ DOCX")
@@ -59,6 +73,14 @@ class DocumentCheck:
     rules: list
 
     def complete(self, items):
+        """Сохраняет полный набор результатов и завершает проверку.
+
+        Args:
+            items (list[RuleResult]): По одному результату на каждое активное правило.
+
+        Returns:
+            None: Результаты и состояние обновляются в одной транзакции.
+        """
         if not items or Counter(i.code for i in items) != Counter(
             r.code for r in self.rules
         ):
@@ -90,6 +112,11 @@ class DocumentCheck:
                 )
 
     def fail(self):
+        """Отмечает текущую проверку как неудачную, если она ещё выполняется.
+
+        Returns:
+            None: Обновляется состояние записи в PostgreSQL.
+        """
         with connect() as db:
             db.execute(
                 "UPDATE checks SET state='failed' WHERE id=%s AND state='running'",
@@ -98,11 +125,29 @@ class DocumentCheck:
 
     @staticmethod
     def summarize(items):
+        """Подсчитывает количество результатов каждого статуса.
+
+        Args:
+            items (list[dict]): Результаты правил с полем status.
+
+        Returns:
+            dict[str, int]: Число ошибок, предупреждений, ручных проверок и соответствий.
+        """
         counts = Counter(i["status"] for i in items)
         return {s: counts[s] for s in ("error", "warning", "manual", "ok")}
 
     @staticmethod
     def comparePrevious(old, new):
+        """Сравнивает статусы и условия правил в двух проверках по их кодам.
+
+        Args:
+            old (dict): Предыдущая проверка с идентификатором профиля и результатами.
+            new (dict): Новая проверка с идентификатором профиля и результатами.
+
+        Returns:
+            list[dict]: Старый и новый статусы и признак изменения условий для каждого
+                правила.
+        """
         a, b = ({i["code"]: i for i in c["items"]} for c in (old, new))
         return [
             {
@@ -133,6 +178,14 @@ BASE = "SELECT c.*,d.file_name FROM checks c JOIN documents d ON c.document_id=d
 def recover_interrupted(db):
     # A running worker holds a session-level advisory lock until it finishes.
     # A disconnected worker releases it automatically, including after a crash.
+    """Отмечает прерванные проверки, у которых больше нет активного обработчика.
+
+    Args:
+        db (Connection): Соединение в транзакции запуска сервера.
+
+    Returns:
+        None: Статусы проверок обновляются с учётом блокировок PostgreSQL.
+    """
     db.execute("""
         UPDATE checks SET state='failed'
         WHERE state='running'
@@ -141,6 +194,17 @@ def recover_interrupted(db):
 
 
 def start(owner_id, document_id, version_ref, previous_id=None):
+    """Создаёт запись проверки, выполняет анализ и загружает итог.
+
+    Args:
+        owner_id (UUID): Владелец документа и проверок.
+        document_id (UUID): Загруженный документ.
+        version_ref (Reference): Идентификатор профиля и номер его опубликованной версии.
+        previous_id (UUID | None): Предыдущая завершённая проверка для сравнения.
+
+    Returns:
+        dict: Завершённая проверка с результатами и сводкой.
+    """
     with connect() as db:
         doc = Document(
             **required(
@@ -177,6 +241,15 @@ def start(owner_id, document_id, version_ref, previous_id=None):
 
 
 def history(owner_id):
+    """Собирает историю проверок пользователя со сводками.
+
+    Args:
+        owner_id (UUID): Владелец запрашиваемой истории.
+
+    Returns:
+        list[dict]: Проверки от новых к старым. Для незавершённых сводка может
+            отсутствовать.
+    """
     with connect() as db:
         rows = db.execute(BASE + " ORDER BY started_at DESC", (owner_id,)).fetchall()
         counts = db.execute(
@@ -194,6 +267,16 @@ def history(owner_id):
 
 
 def read(db, owner_id, id):
+    """Читает завершённую проверку и применённые описания правил.
+
+    Args:
+        db (Connection): Открытое соединение с PostgreSQL.
+        owner_id (UUID): Идентификатор владельца.
+        id (UUID): Идентификатор проверки.
+
+    Returns:
+        dict: Запись проверки, результаты и сводка.
+    """
     row = required(
         db.execute(
             BASE + " AND c.id=%s AND state='completed'", (owner_id, id)
@@ -210,6 +293,15 @@ def read(db, owner_id, id):
 
 
 def get_completed(owner_id, check_id):
+    """Загружает завершённую проверку и сравнение с предыдущей, если она указана.
+
+    Args:
+        owner_id (UUID): Идентификатор владельца.
+        check_id (UUID): Идентификатор проверки.
+
+    Returns:
+        dict: Данные готовой проверки с необязательным сравнением.
+    """
     with connect() as db:
         row = read(db, owner_id, check_id)
         if row["previous_id"]:
@@ -220,6 +312,15 @@ def get_completed(owner_id, check_id):
 
 
 def get_original(owner_id, check_id):
+    """Находит оригинал документа по завершённой проверке владельца.
+
+    Args:
+        owner_id (UUID): Идентификатор владельца.
+        check_id (UUID): Идентификатор проверки.
+
+    Returns:
+        Document: Метаданные оригинала с ключом для открытия файла.
+    """
     with connect() as db:
         return Document(
             **required(
@@ -233,7 +334,14 @@ def get_original(owner_id, check_id):
 
 
 def upgrade_locations(db):
-    """Enrich v1 findings only when the saved status, places and values agree."""
+    """Добавляет цитаты в старые результаты при совпадении статуса, мест и значений.
+
+    Args:
+        db (Connection): Соединение в транзакции запуска сервера.
+
+    Returns:
+        int: Число проверок, обновлённых до формата результатов версии 2.
+    """
     rows = db.execute("""SELECT c.id AS check_id,d.* FROM checks c JOIN documents d ON d.id=c.document_id
       WHERE c.result_version=1 AND c.state='completed' FOR UPDATE OF c""").fetchall()
     upgraded = 0

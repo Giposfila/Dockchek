@@ -1,5 +1,9 @@
 const themeSwitch = document.querySelector("#themeSwitch");
 themeSwitch.setAttribute("aria-checked", String(document.documentElement.dataset.theme === "dark"));
+/**
+ * Переключает цветовую тему и сохраняет её выбор в браузере.
+ * @returns {void}
+ */
 themeSwitch.addEventListener("click", () => {
   const dark = document.documentElement.dataset.theme !== "dark";
   document.documentElement.dataset.theme = dark ? "dark" : "light";
@@ -9,6 +13,10 @@ themeSwitch.addEventListener("click", () => {
 });
 
 // Reserve the complete heading layout while revealing characters.
+/**
+ * Настраивает поочерёдное появление букв с учётом настройки уменьшенной анимации.
+ * @returns {void}
+ */
 function animateHeading() {
   const heading = document.querySelector(".type-heading");
   const motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -27,6 +35,10 @@ function animateHeading() {
   });
   let index = 0;
   let timer = 0;
+  /**
+   * Останавливает таймер и показывает заголовок целиком.
+   * @returns {void}
+   */
   const finish = () => {
     window.clearTimeout(timer);
     characters.forEach((character) => {
@@ -35,6 +47,10 @@ function animateHeading() {
     });
     motionPreference.removeEventListener("change", finish);
   };
+  /**
+   * Показывает следующую букву и планирует появление оставшихся.
+   * @returns {void}
+   */
   const typeNext = () => {
     characters[index - 1]?.classList.remove("has-caret");
     const character = characters[index++];

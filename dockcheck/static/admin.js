@@ -18,12 +18,30 @@ const categoryOrder = Object.keys(adminCategories);
 let adminNavigationGuard = null;
 let adminUnloadGuard = null;
 
+/**
+ * Определяет категорию правила в конструкторе по способу проверки и параметру.
+ *
+ * @param {Object} rule — Правило с параметром и признаком автоматической проверки.
+ * @returns {string} Ключ категории из adminCategories.
+ */
 function adminCategory(rule) {
   return rule.automatable ? parameterByCode.get(rule.parameter)?.category || "other" : "manual";
 }
+/**
+ * Формирует видимую метку состояния версии.
+ *
+ * @param {Object} version — Версия профиля с полем state.
+ * @returns {string} HTML метки.
+ */
 function adminVersionBadge(version) {
   return `<span class="admin-version-badge ${esc(version.state)}">${esc(versionStates[version.state])}</span>`;
 }
+/**
+ * Подбирает иконку для стандарта СФУ или другого профиля.
+ *
+ * @param {Object} profile — Профиль с названием и областью применения.
+ * @returns {string} HTML иконки стандарта.
+ */
 function adminStandardIcon(profile) {
   const sfu = /СФУ/i.test(profile.name + " " + profile.scope) || /СТУ\s*7\.5[–-]07[–-]2021/i.test(profile.name);
   return sfu
@@ -31,6 +49,14 @@ function adminStandardIcon(profile) {
     : `<div class="admin-standard-icon" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5h17l8 8v29H12zM29 5v9h8M18 23h13M18 29h13M18 35h9"/></svg></div>`;
 }
 
+/**
+ * Открывает диалог создания или редактирования профиля.
+ *
+ * @param {Object|null} profile — Редактируемый профиль или null для создания.
+ * @param {Function} onSaved — Обработчик сохранённой записи, полученной из API.
+ * @returns {Promise<void>} Диалог создан и открыт. Сохранение обрабатывается при отправке
+ *   формы.
+ */
 async function editAdminProfile(profile, onSaved) {
   const dialog = document.createElement("dialog");
   dialog.className = "admin-dialog";
@@ -40,10 +66,20 @@ async function editAdminProfile(profile, onSaved) {
     <p role="alert" class="admin-form-error" hidden></p>
     <div class="admin-dialog-actions"><button type="button" class="admin-cancel">Отмена</button><button type="submit" class="primary">Сохранить</button></div></form>`;
   output.append(dialog);
+  /**
+   * Закрывает диалог профиля.
+   * @returns {void}
+   */
   const close = () => dialog.close();
   dialog.querySelector(".admin-close").onclick = close;
   dialog.querySelector(".admin-cancel").onclick = close;
   dialog.addEventListener("close", () => dialog.remove(), {once: true});
+  /**
+   * Отправляет данные профиля и сообщает о результате сохранения.
+   *
+   * @param {SubmitEvent} event — Отправка диалога редактирования профиля.
+   * @returns {Promise<void>} Сохранение обработано, диалог закрыт или показана ошибка.
+   */
   dialog.querySelector("form").onsubmit = async (event) => {
     event.preventDefault();
     const form = event.target;
@@ -65,11 +101,21 @@ async function editAdminProfile(profile, onSaved) {
   dialog.showModal();
 }
 
+/**
+ * Загружает каталог стандартов из административного API.
+ * @returns {Promise<void>} Каталог загружен и открыт.
+ */
 async function manage() {
   const rows = await api(adminEndpoint);
   renderAdminCatalog(rows);
 }
 
+/**
+ * Показывает карточки профилей с опубликованными версиями и черновиками.
+ *
+ * @param {Object[]} rows — Профили с метаданными и списками версий.
+ * @returns {void}
+ */
 function renderAdminCatalog(rows) {
   adminNavigationGuard = null;
   adminUnloadGuard = null;
@@ -93,13 +139,31 @@ function renderAdminCatalog(rows) {
   });
 }
 
+/**
+ * Определяет вид редактора по форме критерия.
+ *
+ * @param {string|number|Array|Object} criterion — Точное значение, список или диапазон.
+ * @returns {string} Вид критерия: exact, list или range.
+ */
 function adminCriterionType(criterion) {
   return Array.isArray(criterion) ? "list" : typeof criterion === "object" && criterion !== null ? "range" : "exact";
 }
 
+/**
+ * Форматирует критерий для короткой подписи в списке правил.
+ *
+ * @param {Object} rule — Правило с критерием, параметром и способом проверки.
+ * @returns {string} Читаемое значение или подпись о ручной оценке.
+ */
 function adminCriterionText(rule) {
   if (!rule.automatable) return "Ручная оценка";
   const c = rule.criterion;
+  /**
+   * Форматирует одно значение критерия.
+   *
+   * @param {*} v — Значение для вывода.
+   * @returns {string} Число с локальным форматом или строковое представление.
+   */
   const format = (v) => typeof v === "number" ? v.toLocaleString("ru-RU", {maximumFractionDigits: 10}) : String(v ?? "—");
   const unit = /,\s*(мм|пт)$/.exec(parameterByCode.get(rule.parameter)?.label || "")?.[1];
   const value = Array.isArray(c) ? c.map(format).join(" или ") || "Не задано"
@@ -107,6 +171,12 @@ function adminCriterionText(rule) {
   return value + (unit ? " " + unit : "");
 }
 
+/**
+ * Готовит новое правило на основе настройки шрифта с уникальным кодом.
+ *
+ * @param {Object[]} rules — Текущий список правил для проверки уникальности кода.
+ * @returns {Object} Начальные поля нового правила.
+ */
 function adminNewRule(rules) {
   const p = parameterByCode.get("FONT");
   let code = p.code + "_NEW", index = 2;
@@ -115,6 +185,12 @@ function adminNewRule(rules) {
     criterion: structuredClone(p.criterion), severity: "error", automatable: true, enabled: true, advice: p.advice};
 }
 
+/**
+ * Проверяет обязательные поля, коды и допустимость критериев.
+ *
+ * @param {Object[]} rules — Правила, подготовленные к сохранению.
+ * @returns {void}
+ */
 function validateAdminRules(rules) {
   const codes = new Set();
   for (const rule of rules) {
@@ -130,6 +206,12 @@ function validateAdminRules(rules) {
     const parameter = parameterByCode.get(rule.parameter);
     if (!parameter) throw Error(name + " — выберите поддерживаемый параметр.");
     const c = rule.criterion;
+    /**
+     * Проверяет тип одного значения критерия для выбранного параметра.
+     *
+     * @param {*} value — Значение из формы.
+     * @returns {boolean} Допустимо ли указанное значение.
+     */
     const valid = (value) => parameter.type === "number"
       ? typeof value === "number" && Number.isFinite(value)
       : typeof value === "string" && value.trim() !== "";
@@ -142,10 +224,21 @@ function validateAdminRules(rules) {
   }
 }
 
+/**
+ * Открывает конструктор и восстанавливает выбор версии профиля.
+ *
+ * @param {Object} profile — Профиль с версиями и их правилами.
+ * @param {number} [preferredNumber] — Номер версии, которую нужно открыть первой.
+ * @returns {void}
+ */
 function openAdminProfile(profile, preferredNumber) {
   let selectedVersion = profile.versions.find((v) => v.number === preferredNumber)
     || profile.versions.find((v) => v.state === "published") || profile.versions[0] || null;
   let rules = structuredClone(selectedVersion?.rules || []);
+  /**
+   * Определяет правило, которое редактор выберет первым.
+   * @returns {number} Индекс правила шрифта, первого правила или -1 для пустого списка.
+   */
   const firstRuleIndex = () => {
     const first = rules.findIndex((r) => r.parameter === "FONT");
     return first >= 0 ? first : rules.length ? 0 : -1;
@@ -153,6 +246,10 @@ function openAdminProfile(profile, preferredNumber) {
   let baseline = JSON.stringify(rules), selected = firstRuleIndex();
   let category = "all", search = "", busy = false;
   const base = adminEndpoint + "/" + profile.id;
+  /**
+   * Сравнивает изменённые правила с последней сохранённой версией.
+   * @returns {boolean} Есть ли несохранённые изменения.
+   */
   const dirty = () => JSON.stringify(rules) !== baseline;
   page(`<section class="admin-page admin-builder">
     <div class="admin-breadcrumb"><button id="admin-back">← Стандарты</button><span>/</span><span id="admin-profile-name">${esc(profile.name)}</span><span>/</span><span id="admin-breadcrumb-version"></span></div>
@@ -165,16 +262,45 @@ function openAdminProfile(profile, preferredNumber) {
       <section class="admin-panel admin-inspector" id="admin-inspector" aria-label="Редактор правила"></section>
     </div></section>`);
   const root = output.querySelector(".admin-builder");
+  /**
+   * Находит элемент внутри открытого конструктора по идентификатору.
+   *
+   * @param {string} id — Идентификатор DOM-элемента.
+   * @returns {Element|null} Элемент конструктора или null.
+   */
   const el = (id) => root.querySelector("#" + id);
+  /**
+   * Проверяет возможность ухода из редактора и при необходимости запрашивает подтверждение.
+   * @returns {boolean} Разрешён ли переход.
+   */
   const allowLeave = () => !busy && (!dirty() || confirm("Есть несохранённые изменения. Выйти без сохранения?"));
+  /**
+   * Проверяет, нужно ли остановить переход на другой экран.
+   * @returns {boolean} Разрешено ли продолжить навигацию.
+   */
   adminNavigationGuard = () => !root.isConnected || output.hidden || allowLeave();
+  /**
+   * Проверяет, нужно ли предупреждение перед закрытием страницы.
+   * @returns {boolean} Выполняется ли операция или есть ли несохранённые правки.
+   */
   adminUnloadGuard = () => root.isConnected && !output.hidden && (busy || dirty());
+  /**
+   * Обновляет уведомление о результате операции в конструкторе.
+   *
+   * @param {string} text — Текст уведомления. Пустая строка скрывает его.
+   * @param {boolean} [error=false] — Нужно ли выделить сообщение как ошибку.
+   * @returns {void}
+   */
   function notify(text, error = false) {
     const notice = el("admin-notice");
     notice.hidden = !text;
     notice.textContent = text;
     notice.classList.toggle("admin-notice-error", error);
   }
+  /**
+   * Обновляет заголовок, видимость и подписи действий для текущей версии.
+   * @returns {void}
+   */
   function updateHeader() {
     el("admin-profile-name").textContent = profile.name;
     el("admin-profile-scope").textContent = profile.name + " · " + profile.scope;
@@ -190,6 +316,10 @@ function openAdminProfile(profile, preferredNumber) {
     el("admin-publish").textContent = selectedVersion ? "Опубликовать v" + selectedVersion.number : "Опубликовать";
     el("admin-archive").hidden = selectedVersion?.state !== "published" || dirty();
   }
+  /**
+   * Перерисовывает список версий и выделяет текущую.
+   * @returns {void}
+   */
   function renderVersions() {
     const versions = [...profile.versions].sort((a, b) => b.number - a.number);
     el("admin-versions").innerHTML = versions.map((v) =>
@@ -203,6 +333,13 @@ function openAdminProfile(profile, preferredNumber) {
       };
     });
   }
+  /**
+   * Загружает правила выбранной версии в редактор и сбрасывает поиск.
+   *
+   * @param {Object|null} version — Версия профиля или null для пустого редактора.
+   * @param {string} [preferredCode] — Код правила, которое нужно выделить.
+   * @returns {void}
+   */
   function selectVersion(version, preferredCode) {
     selectedVersion = version;
     rules = structuredClone(version?.rules || []);
@@ -215,6 +352,10 @@ function openAdminProfile(profile, preferredNumber) {
     notify("");
     renderAll();
   }
+  /**
+   * Обновляет категории и количество правил для текущей версии.
+   * @returns {void}
+   */
   function renderCategories() {
     const counts = {};
     for (const r of rules) counts[adminCategory(r)] = (counts[adminCategory(r)] || 0) + 1;
@@ -227,6 +368,10 @@ function openAdminProfile(profile, preferredNumber) {
     const auto = rules.filter((r) => r.automatable).length;
     el("admin-counts").innerHTML = `<div><strong>${auto}</strong><span>Автоматические</span></div><div><strong>${rules.length-auto}</strong><span>Ручные</span></div><div><strong>${rules.filter((r) => r.enabled).length}</strong><span>Включено</span></div>`;
   }
+  /**
+   * Показывает правила выбранной категории с учётом строки поиска.
+   * @returns {void}
+   */
   function renderList() {
     const q = search.trim().toLocaleLowerCase("ru");
     const list = rules.map((rule, index) => ({rule, index})).filter(({rule}) =>
@@ -249,6 +394,14 @@ function openAdminProfile(profile, preferredNumber) {
       };
     });
   }
+  /**
+   * Применяет правку к правилу и обновляет зависимые части конструктора.
+   *
+   * @param {Object} rule — Изменяемое правило.
+   * @param {Object} patch — Поля и новые значения.
+   * @param {boolean} [rebuild=false] — Нужно ли полностью перерисовать редактор.
+   * @returns {void}
+   */
   function changeRule(rule, patch, rebuild = false) {
     Object.assign(rule, patch);
     notify("");
@@ -261,6 +414,12 @@ function openAdminProfile(profile, preferredNumber) {
       el("admin-rule-meta").textContent = rule.code + " · Пункт " + rule.section + " СТУ";
     }
   }
+  /**
+   * Создаёт сгруппированные варианты доступных параметров проверок.
+   *
+   * @param {Object} rule — Правило с текущим параметром.
+   * @returns {string} HTML групп и пунктов списка.
+   */
   function parameterOptions(rule) {
     const groups = Object.entries(adminCategories).filter(([key]) => adminParameterCatalog.some((p) => p.category === key));
     return (parameterByCode.has(rule.parameter) ? "" : `<option value="${esc(rule.parameter)}" selected>Не поддерживается · ${esc(rule.parameter)}</option>`) +
@@ -268,6 +427,12 @@ function openAdminProfile(profile, preferredNumber) {
         `<option value="${esc(p.code)}" ${p.code === rule.parameter ? "selected" : ""}>${esc(p.label)} · ${esc(p.code)}</option>`
       ).join("")}</optgroup>`).join("");
   }
+  /**
+   * Формирует поля редактирования критерия по типу параметра и правила.
+   *
+   * @param {Object} rule — Правило со способом проверки, параметром и критерием.
+   * @returns {string} HTML редактора критерия.
+   */
   function criterionMarkup(rule) {
     if (!rule.automatable) return '<div class="admin-manual-note"><strong>Ручная оценка</strong><p>В отчёте будет пункт для самостоятельной проверки.</p></div>';
     const parameter = parameterByCode.get(rule.parameter);
@@ -275,6 +440,14 @@ function openAdminProfile(profile, preferredNumber) {
     const unit = /,\s*(мм|пт)$/.exec(parameter?.label || "")?.[1];
     const unitLabel = unit ? ", " + unit : "";
     const type = adminCriterionType(rule.criterion);
+    /**
+     * Создаёт поле для одного значения критерия.
+     *
+     * @param {string} name — Ключ значения в редакторе.
+     * @param {string|number} value — Текущее значение.
+     * @param {string} label — Подпись для вспомогательных технологий.
+     * @returns {string} HTML поля ввода.
+     */
     const valueInput = (name, value, label) => `<input data-criterion="${name}" type="${numeric ? "number" : "text"}" ${numeric ? 'step="any"' : ""} value="${esc(value ?? "")}" aria-label="${label}">`;
     return `<div><label>Тип критерия</label><div class="admin-criterion-tabs" role="group" aria-label="Тип критерия">
       ${[["exact","Точное значение"],["list","Список значений"],["range","Диапазон"]].map(([key, label]) => `<button type="button" data-criterion-type="${key}" aria-pressed="${type === key}" class="${type === key ? "is-current" : ""}" ${key === "range" && !numeric ? "disabled" : ""}>${label}</button>`).join("")}</div></div>
@@ -283,6 +456,10 @@ function openAdminProfile(profile, preferredNumber) {
       : `<label>Ожидаемое значение${unitLabel}${valueInput("exact",rule.criterion,"Ожидаемое значение")}</label>`}
       <p class="admin-field-hint">${numeric ? "Числовой параметр. Единицы указаны в названии параметра." : "Текстовый параметр. Введите значение в точном формате движка."}</p>`;
   }
+  /**
+   * Отображает редактор выбранного правила или состояние пустого списка.
+   * @returns {void}
+   */
   function renderInspector() {
     const rule = rules[selected];
     const panel = el("admin-inspector");
@@ -348,9 +525,19 @@ function openAdminProfile(profile, preferredNumber) {
       renderAll();
     };
   }
+  /**
+   * Обновляет все панели конструктора после смены версии или операции.
+   * @returns {void}
+   */
   function renderAll() {
     updateHeader(); renderVersions(); renderCategories(); renderList(); renderInspector();
   }
+  /**
+   * Блокирует редактор на время операции и отображает возможную ошибку.
+   *
+   * @param {function(): Promise<void>} action — Асинхронная административная операция.
+   * @returns {Promise<void>} Редактор снова доступен, результат операции показан.
+   */
   async function perform(action) {
     if (busy) return;
     busy = true;
@@ -360,6 +547,10 @@ function openAdminProfile(profile, preferredNumber) {
     catch (e) { notify(e.message, true); }
     finally { busy = false; root.inert = false; renderAll(); }
   }
+  /**
+   * Проверяет правила и сохраняет их в существующий или новый черновик.
+   * @returns {Promise<Object>} Черновая версия с сохранённым набором правил.
+   */
   async function persistDraft() {
     validateAdminRules(rules);
     if (selectedVersion?.state !== "draft") {
@@ -381,6 +572,10 @@ function openAdminProfile(profile, preferredNumber) {
     const v = await persistDraft();
     notify("Создан черновик v" + v.number + ".");
   });
+  /**
+   * Запрашивает подтверждение и публикует выбранный черновик.
+   * @returns {void}
+   */
   el("admin-publish").onclick = () => {
     if (selectedVersion?.state !== "draft") return;
     if (!confirm("Опубликовать версию v" + selectedVersion.number + "? После публикации пользователи смогут выбрать её для проверки документов.")) return;
@@ -391,6 +586,10 @@ function openAdminProfile(profile, preferredNumber) {
       notify("Версия v" + selectedVersion.number + " опубликована.");
     });
   };
+  /**
+   * Запрашивает подтверждение удаления черновика и его правил.
+   * @returns {void}
+   */
   el("admin-delete-draft").onclick = () => {
     if (selectedVersion?.state !== "draft") return;
     const number = selectedVersion.number;
@@ -404,6 +603,10 @@ function openAdminProfile(profile, preferredNumber) {
       notify("Черновик v" + number + " удалён.");
     });
   };
+  /**
+   * Подтверждает переход опубликованной версии в архив.
+   * @returns {void}
+   */
   el("admin-archive").onclick = () => {
     if (!confirm("Архивировать версию v" + selectedVersion.number + "?")) return;
     perform(async () => {
@@ -417,7 +620,17 @@ function openAdminProfile(profile, preferredNumber) {
     Object.assign(profile, {name: result.name, scope: result.scope});
     updateHeader();
   });
+  /**
+   * Обновляет поисковый запрос и перерисовывает список правил.
+   *
+   * @param {Event} event — Изменение значения поля поиска.
+   * @returns {void}
+   */
   el("admin-search").oninput = (event) => { search = event.target.value; renderList(); };
+  /**
+   * Добавляет правило и переводит фокус в поле его названия.
+   * @returns {void}
+   */
   el("admin-add-rule").onclick = () => {
     rules.push(adminNewRule(rules));
     selected = rules.length - 1;
@@ -429,12 +642,24 @@ function openAdminProfile(profile, preferredNumber) {
   renderAll();
 }
 
+/**
+ * Останавливает навигацию при отказе уйти с несохранёнными правками.
+ *
+ * @param {MouseEvent} event — Щелчок по кнопке верхней панели или другой части страницы.
+ * @returns {void}
+ */
 document.addEventListener("click", (event) => {
   if (adminNavigationGuard && event.target.closest("#home, #newCheck, #history, #manage, #logout") && !adminNavigationGuard()) {
     event.preventDefault();
     event.stopImmediatePropagation();
   }
 }, true);
+/**
+ * Просит браузер предупредить о несохранённых изменениях при выходе.
+ *
+ * @param {BeforeUnloadEvent} event — Попытка закрыть или перезагрузить страницу.
+ * @returns {void}
+ */
 window.addEventListener("beforeunload", (event) => {
   if (adminUnloadGuard?.()) {
     event.preventDefault();

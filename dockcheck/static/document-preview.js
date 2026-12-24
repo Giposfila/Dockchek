@@ -11,8 +11,21 @@ html,body{margin:0;background:#e8edf5}
 .docx p[tabindex]:focus-visible{outline:3px solid #2457d7!important;outline-offset:2px}
 </style></head><body></body></html>`;
 
+/**
+ * Сводит пробельные символы к одному пробелу для поиска цитат.
+ *
+ * @param {string|null|undefined} text — Текст из OOXML или DOM предпросмотра.
+ * @returns {string} Нормализованный текст без пробелов по краям.
+ */
 const normalizeDocText = (text) => String(text || "").replace(/\s+/gu, " ").trim();
 
+/**
+ * Подготавливает модель DOCX с исходной нумерацией абзацев для привязки замечаний.
+ *
+ * @param {ArrayBuffer} data — Байты исходного файла Word.
+ * @param {Object} options — Настройки разбора и отображения docx-preview.
+ * @returns {Promise<Object>} Модель DOCX с CSS-классами номеров абзацев и разделов.
+ */
 async function parseWithParagraphNumbers(data, options) {
   // Insert temporary bookmarks in an in-memory copy. The renderer flattens
   // content controls, so counting its HTML paragraphs can shift Word ordinals.
@@ -56,6 +69,15 @@ async function parseWithParagraphNumbers(data, options) {
   return model;
 }
 
+/**
+ * Находит абзац по месту и цитате, исключая неоднозначные совпадения.
+ *
+ * @param {Document} doc — Документ внутри iframe.
+ * @param {Object} place — Метаданные места из результата правила.
+ * @param {string} place.location — Метка абзаца, раздела или колонтитула.
+ * @param {string|null} [place.quote] — Цитата для проверки привязки.
+ * @returns {Element[]} Найденные абзацы или пустой массив.
+ */
 function locateFinding(doc, place) {
   const quote = normalizeDocText(place.quote);
   const number = /^Абзац (\d+)$/.exec(place.location);
@@ -87,6 +109,16 @@ function locateFinding(doc, place) {
   return matches.length === 1 ? matches : [];
 }
 
+/**
+ * Загружает оригинал, отображает его в iframe и привязывает замечания к абзацам.
+ *
+ * @param {Object} check — Завершённая проверка с идентификатором и результатами.
+ * @param {HTMLIFrameElement} frame — Контейнер предпросмотра.
+ * @param {HTMLElement} status — Элемент со статусом загрузки и счётчиком привязок.
+ * @param {function(string[]): void} onSelect — Обработчик выбора замечаний по абзацу.
+ * @returns {Promise<Object|null>} Индекс мест и действия предпросмотра или null, если экран уже
+ *   закрыт.
+ */
 async function loadDocumentPreview(check, frame, status, onSelect) {
   const ready = new Promise((resolve) => frame.addEventListener("load", resolve, {once: true}));
   frame.srcdoc = previewMarkup;
@@ -125,6 +157,14 @@ async function loadDocumentPreview(check, frame, status, onSelect) {
   }
   let active = [];
   let activeAnchor;
+  /**
+   * Выделяет абзацы для выбранных замечаний и при необходимости прокручивает к ним.
+   *
+   * @param {string[]} keys — Ключи замечаний.
+   * @param {boolean} [scroll=true] — Нужно ли прокрутить к выделенному месту.
+   * @param {Element} [anchor] — Предпочтительный абзац для прокрутки.
+   * @returns {void}
+   */
   function activate(keys, scroll = true, anchor) {
     const matches = [...new Set(keys.flatMap((key) => locations.get(key) || []))];
     active.forEach((p) => p.classList.remove("dc-active"));
@@ -133,6 +173,12 @@ async function loadDocumentPreview(check, frame, status, onSelect) {
     active.forEach((p) => p.classList.add("dc-active"));
     if (scroll) activeAnchor?.scrollIntoView({block:"center", behavior:"smooth"});
   }
+  /**
+   * Выбирает замечания, привязанные к нажатому абзацу.
+   *
+   * @param {MouseEvent|KeyboardEvent} event — Действие пользователя внутри предпросмотра.
+   * @returns {void}
+   */
   function selectParagraph(event) {
     const p = event.target.closest("p");
     const keys = paragraphFindings.get(p);
@@ -149,6 +195,10 @@ async function loadDocumentPreview(check, frame, status, onSelect) {
   });
   const wrapper = doc.querySelector(".docx-wrapper");
   let actualSize = false;
+  /**
+   * Подбирает масштаб предпросмотра по ширине страницы и iframe.
+   * @returns {void}
+   */
   function fit() {
     if (!wrapper || !frame.isConnected) return;
     const pages = [...wrapper.querySelectorAll("section.docx")];
@@ -167,6 +217,10 @@ async function loadDocumentPreview(check, frame, status, onSelect) {
   return {
     locations,
     activate,
+    /**
+     * Переключает масштаб между подгонкой по ширине и фактическим размером.
+     * @returns {boolean} Включён ли фактический размер.
+     */
     toggleZoom() {
       actualSize = !actualSize;
       fit();

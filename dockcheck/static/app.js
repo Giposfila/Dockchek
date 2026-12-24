@@ -1,3 +1,9 @@
+/**
+ * Находит первый DOM-элемент по CSS-селектору.
+ *
+ * @param {string} q — CSS-селектор.
+ * @returns {Element|null} Найденный элемент или null.
+ */
 const $ = (q) => document.querySelector(q),
   auth = $("#auth"),
   output = $("#output"),
@@ -18,22 +24,54 @@ const labels = {
   manual: "Вручную",
   ok: "Соответствия",
 };
+/**
+ * Экранирует значение для вставки в HTML-разметку.
+ *
+ * @param {*} s — Значение для вывода.
+ * @returns {string} Текст с заменёнными специальными символами.
+ */
 const esc = (s) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
+/**
+ * Показывает сообщение и заменяет таймер его скрытия.
+ *
+ * @param {string} t — Текст уведомления.
+ * @returns {void}
+ */
 function message(t) {
   clearTimeout(timer);
   $("#message").textContent = t;
   $("#message").hidden = false;
   timer = setTimeout(() => ($("#message").hidden = true), 5500);
 }
+/**
+ * Переносит признак активного раздела на выбранную кнопку.
+ *
+ * @param {string} [id] — Идентификатор кнопки. Без него выделение снимается.
+ * @returns {void}
+ */
 function setCurrentTab(id) {
   $("nav [aria-current]")?.removeAttribute("aria-current");
   if (id) $("#" + id).setAttribute("aria-current", "page");
 }
 const navToggle = $("#nav-toggle");
 const navigation = $("#main-nav");
+/**
+ * Определяет состояние раскрывающегося меню.
+ * @returns {boolean} Открыто ли меню.
+ */
 const navigationExpanded = () => navToggle.getAttribute("aria-expanded") === "true";
+/**
+ * Переключает видимость мобильной навигации.
+ * @returns {void}
+ */
 navToggle.onclick = () => navToggle.setAttribute("aria-expanded", String(!navigationExpanded()));
+/**
+ * Закрывает меню после выбора раздела или щелчка вне меню.
+ *
+ * @param {MouseEvent} event — Щелчок в документе.
+ * @returns {void}
+ */
 document.addEventListener("click", (event) => {
   if (!navigationExpanded() || navToggle.contains(event.target)) return;
   const selected = event.target.closest("#main-nav button");
@@ -42,15 +80,36 @@ document.addEventListener("click", (event) => {
     if (selected) navToggle.focus();
   }
 });
+/**
+ * Закрывает открытое мобильное меню по Escape и возвращает фокус.
+ *
+ * @param {KeyboardEvent} event — Нажатие клавиши.
+ * @returns {void}
+ */
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && navigationExpanded() && navToggle.getClientRects().length) {
     navToggle.setAttribute("aria-expanded", "false");
     navToggle.focus();
   }
 });
+/**
+ * Показывает в интерфейсе ошибку необработанного промиса.
+ *
+ * @param {PromiseRejectionEvent} e — Событие с причиной отказа.
+ * @returns {void}
+ */
 window.onunhandledrejection = (e) => message(e.reason.message);
 class ConnectionError extends Error {}
 
+/**
+ * Отправляет запрос к приложению и обрабатывает ошибки или ход загрузки.
+ *
+ * @param {string} url — Путь API.
+ * @param {string} [method="GET"] — Метод HTTP.
+ * @param {Object|FormData} [body] — Данные JSON или файл с полями формы.
+ * @param {number} [timeout=12000] — Таймаут в миллисекундах.
+ * @returns {Promise<*>} JSON-ответ сервера или null при успешном ответе без тела.
+ */
 function api(url, method = "GET", body, timeout = 12000) {
   return new Promise((resolve, reject) => {
     const request = new XMLHttpRequest();
@@ -110,6 +169,16 @@ function api(url, method = "GET", body, timeout = 12000) {
 
 // The upload has its own unique document ID. Never resubmit a check
 // when only its response was lost.
+/**
+ * Запускает проверку и при потере ответа ищет тот же запуск в истории.
+ *
+ * @param {Object} payload — Данные запроса на проверку.
+ * @param {string} payload.document_id — Идентификатор загруженного DOCX.
+ * @param {string} payload.profile_id — Идентификатор профиля.
+ * @param {number} payload.number — Номер версии профиля.
+ * @param {string|null} payload.previous_id — Предыдущая проверка для сравнения.
+ * @returns {Promise<Object>} Результат завершённой проверки.
+ */
 async function startCheck(payload) {
   try {
     return await api("/checks", "POST", payload, 10000);
@@ -151,6 +220,12 @@ async function startCheck(payload) {
     "Файл загружен. Не удалось получить результат. Проверьте «Историю» перед повторным запуском.",
   );
 }
+/**
+ * Синхронизирует состояние страницы с текущей сессией.
+ *
+ * @param {Object|null} u — Вошедший пользователь с ролью или null после выхода.
+ * @returns {Promise<void>} Подготовка страницы и загрузка профилей завершены, если был вход.
+ */
 async function session(u) {
   $("#message").hidden = true;
   authenticated = !!u;
@@ -173,6 +248,10 @@ async function session(u) {
   $("#manage").hidden = u.role !== "admin";
   await prepare(null, !!selectedFile);
 }
+/**
+ * Открывает форму входа и показывает подсказку при выбранном файле.
+ * @returns {void}
+ */
 function showAuth() {
   $("#auth-hint").hidden = !selectedFile;
   $("#auth-message").hidden = true;
@@ -180,12 +259,22 @@ function showAuth() {
 }
 $("#sign-in").onclick = showAuth;
 $("#cancel-auth").onclick = () => auth.close();
+/**
+ * Возвращает пользователя к форме проверки.
+ *
+ * @param {MouseEvent} event — Щелчок по логотипу.
+ * @returns {void}
+ */
 $("#home").onclick = (event) => {
   event.preventDefault();
   if ($("#fileInput").disabled) return;
   if (authenticated) prepare();
   else { output.hidden = true; workspace.hidden = false; clearFile(); }
 };
+/**
+ * Переключает форму авторизации между входом и регистрацией.
+ * @returns {void}
+ */
 function toggle() {
   register = !register;
   $("#login h2").textContent = register ? "Регистрация" : "Вход";
@@ -194,6 +283,12 @@ function toggle() {
   form.password.autocomplete = register ? "new-password" : "current-password";
 }
 $("#toggle").onclick = toggle;
+/**
+ * Отправляет форму учётной записи в выбранном режиме.
+ *
+ * @param {SubmitEvent} e — Отправка формы входа или регистрации.
+ * @returns {Promise<void>} Завершена обработка ответа и показано состояние формы.
+ */
 form.onsubmit = async (e) => {
   e.preventDefault();
   const data = Object.fromEntries(new FormData(form));
@@ -216,11 +311,19 @@ form.onsubmit = async (e) => {
     } else message(error.message);
   }
 };
+/**
+ * Завершает сессию на сервере и обновляет интерфейс.
+ * @returns {Promise<void>} Ответ сервера получен, интерфейс сбрасывается до состояния гостя.
+ */
 $("#logout").onclick = async () => {
   await api("/logout", "POST");
   session(null);
 };
 $("#newCheck").onclick = () => prepare();
+/**
+ * Сбрасывает выбранный DOCX, форму и индикатор хода проверки.
+ * @returns {void}
+ */
 function clearFile() {
   upload.reset();
   selectedFile = null;
@@ -229,6 +332,13 @@ function clearFile() {
   $("#check-options").hidden = true;
   $("#progress").textContent = "";
 }
+/**
+ * Готовит форму запуска и загружает доступные версии профилей.
+ *
+ * @param {Object|null} [old] — Предыдущая проверка, если нужно сравнить результаты.
+ * @param {boolean} [keepFile=false] — Нужно ли оставить уже выбранный файл.
+ * @returns {Promise<void>} Список версий загружен и выбран подходящий вариант.
+ */
 async function prepare(old, keepFile = false) {
   setCurrentTab("newCheck");
   previous = old?.id || null;
@@ -254,12 +364,22 @@ async function prepare(old, keepFile = false) {
   );
   version.onchange();
 }
+/**
+ * Обновляет данные выбранного профиля и состояние кнопки проверки.
+ * @returns {void}
+ */
 version.onchange = () => {
   profileVersion = profiles[version.value];
   $("#scope").textContent =
     profileVersion?.scope || "Нет опубликованных профилей";
   $("#check-button").disabled = !profileVersion || !selectedFile;
 };
+/**
+ * Принимает DOCX из диалога или области перетаскивания.
+ *
+ * @param {File|undefined} file — Выбранный пользователем файл.
+ * @returns {void}
+ */
 function selectFile(file) {
   if (!file) return;
   if (!file.name.toLowerCase().endsWith(".docx")) {
@@ -274,31 +394,73 @@ function selectFile(file) {
   else showAuth();
 }
 const dropzone = $("#drop"), fileInput = $("#fileInput");
+/**
+ * Передаёт выбранный файл на проверку расширения и очищает поле.
+ *
+ * @param {Event} e — Изменение значения поля выбора файла.
+ * @returns {void}
+ */
 fileInput.onchange = (e) => {
   selectFile(e.target.files[0]);
   fileInput.value = "";
 };
+/**
+ * Открывает диалог выбора файлов при щелчке по области загрузки.
+ *
+ * @param {MouseEvent} event — Щелчок по зоне загрузки.
+ * @returns {void}
+ */
 dropzone.onclick = (event) => {
   if (event.target !== fileInput && !fileInput.disabled) fileInput.click();
 };
+/**
+ * Открывает выбор файлов при активации зоны с клавиатуры.
+ *
+ * @param {KeyboardEvent} event — Нажатие Enter или пробела.
+ * @returns {void}
+ */
 dropzone.onkeydown = (event) => {
   if (event.target === dropzone && ["Enter", " "].includes(event.key) && !fileInput.disabled) {
     event.preventDefault();
     fileInput.click();
   }
 };
+/**
+ * Разрешает сброс файла и включает подсветку области.
+ *
+ * @param {DragEvent} event — Перетаскивание над областью загрузки.
+ * @returns {void}
+ */
 dropzone.ondragover = (event) => {
   event.preventDefault();
   if (!fileInput.disabled) dropzone.classList.add("dragging");
 };
+/**
+ * Снимает подсветку, когда указатель покидает область целиком.
+ *
+ * @param {DragEvent} event — Выход указателя из области или её дочернего элемента.
+ * @returns {void}
+ */
 dropzone.ondragleave = (event) => {
   if (!dropzone.contains(event.relatedTarget)) dropzone.classList.remove("dragging");
 };
+/**
+ * Берёт первый перетащенный файл и снимает подсветку.
+ *
+ * @param {DragEvent} event — Сброс файла в область загрузки.
+ * @returns {void}
+ */
 dropzone.ondrop = (event) => {
   event.preventDefault();
   dropzone.classList.remove("dragging");
   if (!fileInput.disabled) selectFile(event.dataTransfer.files[0]);
 };
+/**
+ * Загружает файл, запускает проверку и возвращает доступ к кнопкам формы.
+ *
+ * @param {SubmitEvent} e — Отправка формы проверки.
+ * @returns {Promise<void>} Показан результат или сообщение об ошибке.
+ */
 upload.onsubmit = async (e) => {
   e.preventDefault();
   if (!profileVersion || !selectedFile) return;
@@ -334,18 +496,43 @@ upload.onsubmit = async (e) => {
     $("#check-button").disabled = !profileVersion || !selectedFile;
   }
 };
+/**
+ * Показывает содержимое раздела вместо формы загрузки.
+ *
+ * @param {string} html — Готовая разметка раздела.
+ * @returns {void}
+ */
 function page(html) {
   workspace.hidden = true;
   output.hidden = false;
   output.innerHTML = html;
   scrollTo(0, 0);
 }
+/**
+ * Формирует заголовок проверки с именем файла и данными профиля.
+ *
+ * @param {Object} c — Запись проверки с именем файла, профилем, номером версии и временем
+ *   старта.
+ * @returns {string} HTML заголовка.
+ */
 const title = (c) =>
   `<h2>${esc(c.file_name)}</h2><p>${esc(c.profile_name)} · v${c.number} · ${new Date(c.started_at).toLocaleString("ru")}</p>`;
+/**
+ * Формирует счётчики результатов по статусам.
+ *
+ * @param {Object} c — Запись проверки со сводкой summary.
+ * @returns {string} HTML счётчиков.
+ */
 const badges = (c) =>
   Object.entries(c.summary)
     .map(([k, n]) => `<span class="badge ${k}">${labels[k]} · ${n}</span>`)
     .join("");
+/**
+ * Выбирает пояснение для проверки без ошибок и предупреждений.
+ *
+ * @param {Object<string, number>} summary — Количество результатов по статусам.
+ * @returns {string} HTML пояснения или пустая строка.
+ */
 function successNotice(summary) {
   if (summary.error || summary.warning) return "";
   if (!summary.ok)
@@ -354,6 +541,10 @@ function successNotice(summary) {
     return '<p class="check-notice ok">Все автоматически проверенные требования выполнены. Оставшиеся пункты необходимо проверить вручную.</p>';
   return '<p class="check-notice ok">Все требования выбранного профиля выполнены. Ошибок и предупреждений нет.</p>';
 }
+/**
+ * Открывает историю и привязывает кнопки перехода к результатам.
+ * @returns {Promise<void>} История загружена и отображена.
+ */
 $("#history").onclick = async () => {
   const rows = await api("/checks");
   setCurrentTab("history");
@@ -373,6 +564,12 @@ $("#history").onclick = async () => {
         (b.onclick = async () => show(await api("/checks/" + b.dataset.id))),
     );
 };
+/**
+ * Извлекает места замечаний из текущего или старого формата результата.
+ *
+ * @param {Object} item — Результат правила с occurrences или текстом location.
+ * @returns {Object[]} Места, фактические значения и цитаты.
+ */
 function findings(item) {
   if (item.occurrences?.length) return item.occurrences;
   // A v1 API can still serve the readable locations of upgraded checks.
@@ -387,6 +584,14 @@ function findings(item) {
     };
   });
 }
+/**
+ * Формирует строку замечания с доступными действиями навигации.
+ *
+ * @param {Object} place — Место, значение и необязательная цитата.
+ * @param {string} key — Уникальный ключ замечания в интерфейсе.
+ * @param {boolean} located — Удалось ли найти место в предпросмотре.
+ * @returns {string} HTML одного замечания.
+ */
 function renderFinding(place, key, located) {
   const section =
     place.location.startsWith("Раздел Word") &&
@@ -399,6 +604,13 @@ function renderFinding(place, key, located) {
         : ""
     }<button class="find-in-document" data-finding="${esc(key)}" type="button" ${located ? "" : "disabled"}>${located ? "Показать в документе" : "Нет точной привязки"}</button></li>`;
 }
+/**
+ * Формирует раскрываемую карточку результата одного правила.
+ *
+ * @param {Object} item — Результат правила с критерием, пояснением и замечаниями.
+ * @param {Object} [documentPreview] — Предпросмотр с индексом найденных мест.
+ * @returns {string} HTML карточки правила.
+ */
 function resultCard(item, documentPreview) {
   const places = findings(item);
   const criterion =
@@ -423,6 +635,12 @@ function resultCard(item, documentPreview) {
     }
     </details>`;
 }
+/**
+ * Копирует цитату замечания или выделяет её при недоступном буфере обмена.
+ *
+ * @param {MouseEvent} event — Щелчок по элементу панели результатов.
+ * @returns {Promise<void>} Копирование или резервное выделение завершено.
+ */
 output.addEventListener("click", async (event) => {
   const button = event.target.closest(".copy-quote");
   if (!button) return;
@@ -440,6 +658,12 @@ output.addEventListener("click", async (event) => {
   }
 });
 
+/**
+ * Открывает результаты с фильтрами, отчётами и предпросмотром DOCX.
+ *
+ * @param {Object} c — Завершённая проверка с результатами, сводкой и сравнением.
+ * @returns {void}
+ */
 function show(c) {
   let documentPreview;
   let selectedKeys = new Set();
@@ -447,6 +671,12 @@ function show(c) {
   const sections = [...new Set(c.items.map((i) => i.section))].sort((a, b) =>
     a.localeCompare(b, "ru", { numeric: true }),
   );
+  /**
+   * Создаёт элементы option для значений фильтра.
+   *
+   * @param {string[]} arr — Подписи вариантов.
+   * @returns {string} HTML пунктов списка.
+   */
   const opts = (arr) => arr.map((x) => `<option>${esc(x)}</option>`).join("");
   page(
     title(c) +
@@ -466,6 +696,10 @@ function show(c) {
   );
   $("#repeat").onclick = () => prepare(c);
   const filters = [...output.querySelectorAll("select")];
+  /**
+   * Перерисовывает карточки по значениям фильтров и восстанавливает выделение.
+   * @returns {void}
+   */
   function draw() {
     const fields = ["status", "section", "severity"];
     $("#items").innerHTML =
@@ -487,6 +721,12 @@ function show(c) {
   draw();
   const frame = $("#document-frame");
   const status = $("#preview-status");
+  /**
+   * Связывает кнопку замечания с выделением абзаца в предпросмотре.
+   *
+   * @param {MouseEvent} event — Щелчок внутри карточек правил.
+   * @returns {void}
+   */
   $("#items").addEventListener("click", (event) => {
     const button = event.target.closest(".find-in-document");
     if (button && documentPreview) {
@@ -495,6 +735,10 @@ function show(c) {
       documentPreview.activate([...selectedKeys]);
     }
   });
+  /**
+   * Подсвечивает выбранные замечания и раскрывает их карточки.
+   * @returns {Element[]} Подсвеченные строки замечаний.
+   */
   function paintSelection() {
     const rows = [...output.querySelectorAll("[data-finding-row]")];
     const selected = rows.filter((row) => selectedKeys.has(row.dataset.findingRow));
@@ -515,6 +759,12 @@ function show(c) {
     }
     return selected;
   }
+  /**
+   * Синхронизирует выбор в предпросмотре со списком замечаний.
+   *
+   * @param {string[]} keys — Ключи замечаний, связанных с выбранным абзацем.
+   * @returns {void}
+   */
   function selectFindings(keys) {
     selectedKeys = new Set(keys);
     let rows = paintSelection();
@@ -533,6 +783,10 @@ function show(c) {
       documentPreview = preview;
       const zoom = $("#preview-zoom");
       zoom.disabled = false;
+      /**
+       * Переключает масштаб просмотра и обновляет подпись кнопки.
+       * @returns {void}
+       */
       zoom.onclick = () => {
         zoom.textContent = preview.toggleZoom() ? "По ширине" : "100%";
       };

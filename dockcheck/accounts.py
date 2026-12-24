@@ -20,10 +20,24 @@ class Account:
     role: str
 
     def canManageProfiles(self):
+        """Проверяет, может ли текущая учётная запись управлять профилями.
+
+        Returns:
+            bool: Признак роли администратора.
+        """
         return self.role == "admin"
 
 
 def register(email, password):
+    """Создаёт учётную запись с нормализованным адресом и хешем пароля.
+
+    Args:
+        email (str): Адрес нового пользователя.
+        password (str): Пароль для хеширования.
+
+    Returns:
+        None: При повторной регистрации адреса возникает ошибка HTTP 409.
+    """
     try:
         with connect() as db:
             db.execute(
@@ -35,10 +49,27 @@ def register(email, password):
 
 
 def digest(token):
+    """Вычисляет хеш токена для хранения и поиска сессии.
+
+    Args:
+        token (str): Исходный токен сессии.
+
+    Returns:
+        str: Шестнадцатеричное представление хеша SHA-256.
+    """
     return hashlib.sha256(token.encode()).hexdigest()
 
 
 def sign_in(email, password):
+    """Проверяет пароль и открывает сессию на 12 часов.
+
+    Args:
+        email (str): Адрес пользователя.
+        password (str): Пароль для проверки.
+
+    Returns:
+        str: Новый токен, который клиент получит в cookie.
+    """
     with connect() as db:
         row = db.execute(
             "SELECT * FROM accounts WHERE email=%s", (email.lower(),)
@@ -58,6 +89,14 @@ def sign_in(email, password):
 
 
 def resolve_session(token):
+    """Находит учётную запись по действующей сессии.
+
+    Args:
+        token (str | None): Значение cookie с токеном.
+
+    Returns:
+        Account: Идентификатор, адрес и роль пользователя.
+    """
     if token:
         with connect() as db:
             row = db.execute(
@@ -70,5 +109,13 @@ def resolve_session(token):
 
 
 def logout(token):
+    """Завершает сессию, удалив запись по хешу её токена.
+
+    Args:
+        token (str): Токен закрываемой сессии.
+
+    Returns:
+        None: Отсутствие такой сессии допустимо.
+    """
     with connect() as db:
         db.execute("DELETE FROM sessions WHERE digest=%s", (digest(token),))
