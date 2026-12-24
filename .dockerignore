@@ -1,0 +1,7 @@
+*
+!pyproject.toml
+!uv.lock
+!dockcheck/
+!dockcheck/**
+**/__pycache__/
+**/*.pyc

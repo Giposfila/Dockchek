@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#f4f7fc" />
+    <script>
+      (() => {
+        let theme;
+        try { theme = localStorage.getItem('dockcheck-theme'); } catch {}
+        const dark = theme === 'dark' || (theme !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+        document.querySelector('meta[name="theme-color"]').content = dark ? '#101827' : '#f4f7fc';
+      })();
+    </script>
+    <meta name="description" content="DockCheck — проверка DOCX по СТУ СФУ 7.5-07-2021." />
+    <title>DockCheck — проверка по СТУ СФУ</title>
+    <link rel="stylesheet" href="/style.css?v=6" />
+    <link rel="stylesheet" href="/landing.css?v=4" />
+    <link rel="stylesheet" href="/admin.css?v=3" />
+    <script defer src="/vendor/jszip-3.10.1.min.js"></script>
+    <script defer src="/vendor/docx-preview-0.4.1.min.js"></script>
+    <script defer src="/document-preview.js?v=2"></script>
+    <script defer src="/admin-parameters.js?v=1"></script>
+    <script defer src="/admin.js?v=3"></script>
+    <script defer src="/app.js?v=10"></script>
+    <script defer src="/landing.js?v=1"></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" id="home" href="/" aria-label="DockCheck — на главную">
+        <span class="brand-mark"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6"/></svg></span>
+        <span>DockCheck</span>
+      </a>
+      <div class="top-actions">
+        <button id="nav-toggle" type="button" aria-label="Меню разделов" aria-controls="main-nav" aria-expanded="false" hidden>
+          <svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
+        <nav id="main-nav" aria-label="Разделы" hidden>
+          <button id="newCheck">Проверить</button>
+          <button id="history">История</button>
+          <button id="manage" hidden>Профили</button>
+          <button id="logout">Выйти</button>
+        </nav>
+        <button id="sign-in" class="button button-ghost">Войти</button>
+        <button class="theme-switch" id="themeSwitch" type="button" role="switch" aria-checked="false" aria-label="Тёмная тема">
+          <span class="theme-switch-sun"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg></span>
+          <span class="theme-switch-moon"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.9 13.3A9 9 0 0 1 10.7 3.1a9 9 0 1 0 10.2 10.2Z"/></svg></span>
+          <span class="theme-switch-track" aria-hidden="true"></span>
+        </button>
+      </div>
+    </header>
+    <main class="wrap">
+      <section class="hero" id="workspace">
+        <div class="hero-copy">
+          <div class="eyebrow"><span></span> СТУ СФУ 7.5-07-2021</div>
+          <h1 class="type-heading" aria-label="Проверьте документ до дедлайна"><span class="type-line" aria-hidden="true">Проверьте</span><span class="type-line" aria-hidden="true">документ</span><em class="type-line" aria-hidden="true">до дедлайна</em></h1>
+          <p class="hero-lead">Загрузите DOCX — сервис проверит поля, шрифт, интервалы, заголовки, подписи и структуру по СТУ СФУ. Спорные места честно оставит человеку.</p>
+          <div class="trust-row">
+            <div><strong>Онлайн</strong><span>проверка документов</span></div>
+            <div><strong>Понятно</strong><span>с указанием абзацев</span></div>
+            <div><strong>По СТУ</strong><span>встроенные требования</span></div>
+          </div>
+        </div>
+        <div class="upload-card-wrap">
+          <div class="upload-label"><span>01 / ЗАГРУЗКА ДОКУМЕНТА</span><span class="format-badge">.DOCX</span></div>
+          <form id="upload">
+            <div class="upload-card" id="drop" tabindex="0" role="button" aria-label="Выбрать документ DOCX">
+              <input type="file" id="fileInput" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden />
+              <div class="upload-icon"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg></div>
+              <h2 id="file-name">Перетащите DOCX сюда</h2>
+              <p>или выберите файл с устройства</p>
+              <button type="button" class="button button-primary" id="pickButton">Выбрать документ <svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14m-5-5 5 5-5 5"/></svg></button>
+              <span class="file-limit">DOCX · до 20 МБ</span>
+            </div>
+            <div id="check-options" hidden>
+              <label>Профиль требований<select required id="version"></select></label>
+              <p id="scope"></p>
+              <button type="submit" class="primary" id="check-button" disabled>Проверить документ</button>
+            </div>
+          </form>
+          <p id="progress" role="status"></p>
+          <section class="supported-standards" aria-labelledby="standardsTitle">
+            <h2 id="standardsTitle">Поддерживаемые стандарты:</h2>
+            <div class="standard-note">
+              <svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h6"/></svg>
+              <div><strong>СТУ 2021</strong><span>Нормы и возможности проверки показаны отдельно</span></div>
+              <a href="https://iubp.sfu-kras.ru/sites/default/files/page_files/standart-oformleniya_otcheta_po_praktike_compressed.pdf" target="_blank" rel="noreferrer">Открыть стандарт ↗</a>
+            </div>
+          </section>
+        </div>
+      </section>
+      <section id="output" hidden></section>
+      <div id="message" hidden role="alert"></div>
+    </main>
+    <footer id="landing-footer">
+      <span>DockCheck · веб-сервис проверки по СТУ СФУ</span>
+      <span>Не заменяет решение нормоконтролёра</span>
+    </footer>
+    <dialog id="auth" aria-labelledby="auth-title">
+      <form id="login">
+        <div class="login-heading"><h2 id="auth-title">Вход</h2><button type="button" id="cancel-auth" aria-label="Закрыть">×</button></div>
+        <p id="auth-hint" hidden>Войдите, чтобы проверить выбранный документ и сохранить результат в истории.</p>
+        <label>Электронная почта<input type="email" name="email" autocomplete="email" placeholder="name@example.ru" required /></label>
+        <label>Пароль<input type="password" name="password" placeholder="От 8 символов" minlength="8" maxlength="256" required autocomplete="current-password" /></label>
+        <p id="auth-message" role="alert" hidden></p>
+        <button class="primary">Войти</button>
+        <button type="button" id="toggle">Создать аккаунт</button>
+      </form>
+    </dialog>
+  </body>
+</html>

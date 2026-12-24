@@ -285,11 +285,11 @@ WebAPI определяет пользователя по сессии. Checks �
 
 | Работа | Предмет | Исходные диаграммы |
 |---|---|---|
-| [№ 1](../reports/report-1.docx) | Видение, пользователи и ограничения | — |
-| [№ 2](../reports/report-2.docx) | Спецификация функций и качества | — |
-| [№ 3](../reports/report-3.docx) | Модель вариантов использования | [Загрузка](diagrams/3-1.png) · [Расширения](diagrams/3-2.png) · [Включение](diagrams/3-3.png) · [Сводная](diagrams/3-4.png) |
-| [№ 4](../reports/report-4.docx) | Основные и альтернативные потоки | [U1](diagrams/4-1.png) · [U3](diagrams/4-2.png) · [U7](diagrams/4-3.png) |
-| [№ 5](../reports/report-5.docx) | Классы, связи и инварианты | [Классы](diagrams/5-1.png) |
-| [№ 6](../reports/report-6.docx) | Взаимодействие объектов U3 | [Последовательность](diagrams/6-1.png) · [Кооперация](diagrams/6-2.png) |
-| [№ 7](../reports/report-7.docx) | Состояния и переходы | [DocumentCheck](diagrams/7-1.png) · [ProfileVersion](diagrams/7-2.png) · [RuleResult](diagrams/7-3.png) |
-| [№ 8](../reports/report-8.docx) | Модули, интерфейсы и узлы | [Компоненты](diagrams/8-1.png) · [Развёртывание](diagrams/8-2.png) |
+| [№ 1](../reports/%D0%9E%D1%81%D0%B8%D0%BF%D0%BE%D0%B2%20%D0%95%D0%B2%D0%B3%D0%B5%D0%BD%D0%B8%D0%B9%20%D0%9A%D0%9823-13%D0%91%201.docx) | Видение, пользователи и ограничения | — |
+| [№ 2](../reports/%D0%9E%D1%81%D0%B8%D0%BF%D0%BE%D0%B2%20%D0%95%D0%B2%D0%B3%D0%B5%D0%BD%D0%B8%D0%B9%20%D0%9A%D0%9823-13%D0%91%202.docx) | Спецификация функций и качества | — |
+| [№ 3](../reports/%D0%9E%D1%81%D0%B8%D0%BF%D0%BE%D0%B2%20%D0%95%D0%B2%D0%B3%D0%B5%D0%BD%D0%B8%D0%B9%20%D0%9A%D0%9823-13%D0%91%203.docx) | Модель вариантов использования | [Загрузка](diagrams/3-1.png) · [Расширения](diagrams/3-2.png) · [Включение](diagrams/3-3.png) · [Сводная](diagrams/3-4.png) |
+| [№ 4](../reports/%D0%9E%D1%81%D0%B8%D0%BF%D0%BE%D0%B2%20%D0%95%D0%B2%D0%B3%D0%B5%D0%BD%D0%B8%D0%B9%20%D0%9A%D0%9823-13%D0%91%204.docx) | Основные и альтернативные потоки | [U1](diagrams/4-1.png) · [U3](diagrams/4-2.png) · [U7](diagrams/4-3.png) |
+| [№ 5](../reports/%D0%9E%D1%81%D0%B8%D0%BF%D0%BE%D0%B2%20%D0%95%D0%B2%D0%B3%D0%B5%D0%BD%D0%B8%D0%B9%20%D0%9A%D0%9823-13%D0%91%205.docx) | Классы, связи и инварианты | [Классы](diagrams/5-1.png) |
+| [№ 6](../reports/%D0%9E%D1%81%D0%B8%D0%BF%D0%BE%D0%B2%20%D0%95%D0%B2%D0%B3%D0%B5%D0%BD%D0%B8%D0%B9%20%D0%9A%D0%9823-13%D0%91%206.docx) | Взаимодействие объектов U3 | [Последовательность](diagrams/6-1.png) · [Кооперация](diagrams/6-2.png) |
+| [№ 7](../reports/%D0%9E%D1%81%D0%B8%D0%BF%D0%BE%D0%B2%20%D0%95%D0%B2%D0%B3%D0%B5%D0%BD%D0%B8%D0%B9%20%D0%9A%D0%9823-13%D0%91%207.docx) | Состояния и переходы | [DocumentCheck](diagrams/7-1.png) · [ProfileVersion](diagrams/7-2.png) · [RuleResult](diagrams/7-3.png) |
+| [№ 8](../reports/%D0%9E%D1%81%D0%B8%D0%BF%D0%BE%D0%B2%20%D0%95%D0%B2%D0%B3%D0%B5%D0%BD%D0%B8%D0%B9%20%D0%9A%D0%9823-13%D0%91%208.docx) | Модули, интерфейсы и узлы | [Компоненты](diagrams/8-1.png) · [Развёртывание](diagrams/8-2.png) |

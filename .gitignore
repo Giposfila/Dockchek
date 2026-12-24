@@ -3,6 +3,7 @@
 .env.*
 !.env.example
 .instance/
+.local/
 uploads/
 *.log
 *.key

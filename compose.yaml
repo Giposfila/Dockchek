@@ -1,0 +1,44 @@
+name: dockcheck
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: dockcheck
+      POSTGRES_USER: dockcheck
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-dockcheck-local}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "dockcheck", "-d", "dockcheck"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+
+  app:
+    build: .
+    environment:
+      DATABASE_URL: "host=db port=5432 dbname=dockcheck user=dockcheck"
+      PGPASSWORD: ${POSTGRES_PASSWORD:-dockcheck-local}
+      UPLOADS_ROOT: /srv/dockcheck/uploads
+      SECURE_COOKIE: ${SECURE_COOKIE:-0}
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-20}
+    ports:
+      - "127.0.0.1:${DOCKCHECK_PORT:-8000}:8000"
+    volumes:
+      - uploads:/srv/dockcheck/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os, urllib.request; urllib.request.urlopen('http://127.0.0.1:' + os.getenv('DOCKCHECK_BIND_PORT', '8000') + '/openapi.json', timeout=3).close()"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  uploads:
