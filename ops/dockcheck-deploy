@@ -33,7 +33,7 @@ if [[ "$target" == "$deployed" || "$target" == "$rejected" ]]; then
 fi
 
 # Fail closed when GitHub is unavailable or the exact commit has no successful push run.
-runs=$(curl -fsS --max-time 12 --get \
+runs=$(curl -fsS --connect-timeout 8 --max-time 18 --retry 2 --retry-delay 2 --get \
     --header 'Accept: application/vnd.github+json' \
     --data-urlencode "branch=$branch" --data-urlencode 'event=push' \
     --data-urlencode "head_sha=$target" --data-urlencode 'per_page=1' "$workflow_api")
