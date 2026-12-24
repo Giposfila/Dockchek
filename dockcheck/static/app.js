@@ -30,6 +30,24 @@ function setCurrentTab(id) {
   $("nav [aria-current]")?.removeAttribute("aria-current");
   if (id) $("#" + id).setAttribute("aria-current", "page");
 }
+const navToggle = $("#nav-toggle");
+const navigation = $("#main-nav");
+const navigationExpanded = () => navToggle.getAttribute("aria-expanded") === "true";
+navToggle.onclick = () => navToggle.setAttribute("aria-expanded", String(!navigationExpanded()));
+document.addEventListener("click", (event) => {
+  if (!navigationExpanded() || navToggle.contains(event.target)) return;
+  const selected = event.target.closest("#main-nav button");
+  if (selected || !navigation.contains(event.target)) {
+    navToggle.setAttribute("aria-expanded", "false");
+    if (selected) navToggle.focus();
+  }
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && navigationExpanded() && navToggle.getClientRects().length) {
+    navToggle.setAttribute("aria-expanded", "false");
+    navToggle.focus();
+  }
+});
 window.onunhandledrejection = (e) => message(e.reason.message);
 class ConnectionError extends Error {}
 
@@ -138,7 +156,9 @@ async function session(u) {
   authenticated = !!u;
   if (auth.open) auth.close();
   $("#sign-in").hidden = !!u;
-  $("nav").hidden = !u;
+  navigation.hidden = !u;
+  navToggle.hidden = !u;
+  navToggle.setAttribute("aria-expanded", "false");
   output.hidden = true;
   workspace.hidden = false;
   $("#check-options").hidden = !u || !selectedFile;

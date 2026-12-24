@@ -115,7 +115,7 @@ main.wrap:has(.admin-page) { width:min(1580px,96%); }
 .admin-dialog-heading { display:flex; justify-content:space-between; align-items:center; }
 .admin-dialog-heading h2 { margin:0; font-size:23px; }
 .admin-dialog .admin-close { font-size:22px; padding:4px 9px; }
-.admin-dialog textarea { min-height:85px; font:inherit; }
+.admin-dialog textarea { display:block; width:100%; min-height:85px; max-height:220px; resize:vertical; font:inherit; }
 .admin-dialog-actions { display:flex; align-items:center; justify-content:flex-end; gap:8px; }
 .admin-form-error { color:var(--error-ink); font-size:13px; margin:0; }
 :root[data-theme="dark"] .admin-version-badge.draft { background:#46371E; color:#F1D08D; border-color:#967437; }
